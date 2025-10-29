@@ -1,0 +1,34 @@
+export type PlannerLanguage = "zh" | "en";
+
+export type PlannerFormState = {
+  prompt: string;
+  language: PlannerLanguage;
+};
+
+export type ItineraryItem = {
+  time?: string;
+  title: string;
+  description?: string;
+  location?: string;
+};
+
+export type ItineraryDay = {
+  day: number;
+  theme: string;
+  summary: string;
+  items?: ItineraryItem[];
+};
+
+export type ItineraryBudget = {
+  currency?: string;
+  totalEstimate?: number;
+};
+
+export type ItineraryResponse = {
+  title: string;
+  travelerSummary: string;
+  days: ItineraryDay[];
+  budget?: ItineraryBudget;
+  provider: string;
+  raw?: unknown;
+};

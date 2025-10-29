@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+
+import { useSupabaseSession } from "@/components/providers/supabase-provider";
 
 const navLinks = [
+  { href: "/plan", label: "Planner" },
   { href: "#features", label: "Features" },
   { href: "#workflow", label: "Workflow" },
   { href: "#assist", label: "Voice Assistant" },
@@ -13,6 +16,15 @@ const navLinks = [
 
 export function Navigation() {
   const [isOpen, setIsOpen] = useState(false);
+  const session = useSupabaseSession();
+
+  const plannerCta = useMemo(
+    () => ({
+      href: session ? "/app" : "/plan",
+      label: session ? "Open Planner" : "Launch Planner",
+    }),
+    [session]
+  );
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/50 bg-white/80 backdrop-blur-md dark:border-slate-800/60 dark:bg-slate-950/80">
@@ -27,23 +39,37 @@ export function Navigation() {
           <span>Atlas Travel AI</span>
         </Link>
         <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 dark:text-slate-300 md:flex">
-          {navLinks.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="rounded-full px-3 py-1 transition hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300"
-            >
-              {link.label}
-            </a>
-          ))}
+          {navLinks.map((link) => {
+            if (link.href.startsWith("/")) {
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="rounded-full px-3 py-1 transition hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300"
+                >
+                  {link.label}
+                </Link>
+              );
+            }
+
+            return (
+              <a
+                key={link.href}
+                href={link.href}
+                className="rounded-full px-3 py-1 transition hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300"
+              >
+                {link.label}
+              </a>
+            );
+          })}
         </nav>
         <div className="hidden items-center gap-3 md:flex">
-          <a
-            href="#cta"
+          <Link
+            href={plannerCta.href}
             className="rounded-full border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-600 transition hover:border-indigo-400 hover:text-indigo-700 dark:border-indigo-500/40 dark:text-indigo-300 dark:hover:border-indigo-400 dark:hover:text-indigo-200"
           >
-            Product Deck
-          </a>
+            {plannerCta.label}
+          </Link>
           <a
             href="#cta"
             className="rounded-full bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition hover:bg-indigo-500"
@@ -85,22 +111,33 @@ export function Navigation() {
       {isOpen ? (
         <div className="border-t border-slate-200/60 bg-white px-4 py-4 dark:border-slate-800/60 dark:bg-slate-950 md:hidden">
           <nav className="flex flex-col space-y-3 text-sm font-medium text-slate-700 dark:text-slate-200">
-            {navLinks.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="rounded-full px-3 py-2 transition hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300"
-                onClick={() => setIsOpen(false)}
-              >
-                {link.label}
-              </a>
-            ))}
+            {navLinks.map((link) => {
+              const commonProps = {
+                className:
+                  "rounded-full px-3 py-2 transition hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-300",
+                onClick: () => setIsOpen(false),
+              } as const;
+
+              if (link.href.startsWith("/")) {
+                return (
+                  <Link key={link.href} href={link.href} {...commonProps}>
+                    {link.label}
+                  </Link>
+                );
+              }
+
+              return (
+                <a key={link.href} href={link.href} {...commonProps}>
+                  {link.label}
+                </a>
+              );
+            })}
             <a
-              href="#cta"
+              href={plannerCta.href}
               className="rounded-full border border-indigo-200 px-3 py-2 text-center text-indigo-600 transition hover:border-indigo-400 hover:text-indigo-700 dark:border-indigo-500/40 dark:text-indigo-300 dark:hover:border-indigo-400 dark:hover:text-indigo-200"
               onClick={() => setIsOpen(false)}
             >
-              Product Deck
+              {plannerCta.label}
             </a>
             <a
               href="#cta"

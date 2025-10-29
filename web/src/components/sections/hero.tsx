@@ -27,10 +27,10 @@ export function HeroSection() {
           </p>
           <div className="mt-10 flex flex-wrap items-center gap-4">
             <Link
-              href="#workflow"
+              href="/plan"
               className="rounded-full bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition hover:bg-indigo-500"
             >
-              See how it works
+              Launch the planner
             </Link>
             <Link
               href="#cta"

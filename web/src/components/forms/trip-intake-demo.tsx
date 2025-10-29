@@ -2,84 +2,31 @@
 
 import { useMemo, useState, useTransition } from "react";
 
-type DemoLanguage = "zh" | "en";
-
-type DemoFormState = {
-  prompt: string;
-  language: DemoLanguage;
-};
-
-type DemoItineraryItem = {
-  time?: string;
-  title: string;
-  description?: string;
-  location?: string;
-};
-
-type DemoItineraryDay = {
-  day: number;
-  theme: string;
-  summary: string;
-  items?: DemoItineraryItem[];
-};
-
-type DemoItineraryResponse = {
-  title: string;
-  travelerSummary: string;
-  days: DemoItineraryDay[];
-  budget?: {
-    currency?: string;
-    totalEstimate?: number;
-  };
-  provider: string;
-  raw?: unknown;
-};
-
-const SAMPLE_PROMPTS: Array<{
-  label: string;
-  value: string;
-  language: DemoLanguage;
-}> = [
-  {
-    label: "亲子·京都",
-    value:
-      "帮我规划一个5天的京都亲子旅行预算在12000人民币内。我们带两个小朋友，想体验文化、和服、特色美食，还要安排一次奈良一日游。",
-    language: "zh",
-  },
-  {
-    label: "Honeymoon·Tuscany",
-    value:
-      "Plan a 7-day honeymoon in Tuscany this October. We love boutique wineries, cooking classes, and a romantic day trip to Florence. Budget under 4,500 EUR.",
-    language: "en",
-  },
-  {
-    label: "团队·三亚",
-    value:
-      "三亚3天公司团建，20人左右，需要海景酒店会议室，安排浮潜和当地海鲜餐厅，预算8万元人民币。",
-    language: "zh",
-  },
-];
-
-const DEFAULT_STATE: DemoFormState = {
-  prompt: SAMPLE_PROMPTS[0].value,
-  language: SAMPLE_PROMPTS[0].language,
-};
+import type {
+  ItineraryResponse,
+  PlannerFormState,
+  PlannerLanguage,
+} from "@/lib/types/itinerary";
+import {
+  DEFAULT_PLANNER_STATE,
+  PLANNER_SAMPLE_PROMPTS,
+} from "@/lib/planner/sample-prompts";
 
 const FALLBACK_BUDGET_AMOUNT = 8000;
 const FALLBACK_BUDGET_CURRENCY = "CNY";
 
 export function TripIntakeDemo() {
-  const [form, setForm] = useState<DemoFormState>(DEFAULT_STATE);
+  const [form, setForm] = useState<PlannerFormState>(DEFAULT_PLANNER_STATE);
   const [isPending, startTransition] = useTransition();
-  const [itinerary, setItinerary] = useState<DemoItineraryResponse | null>(null);
+  const [itinerary, setItinerary] = useState<ItineraryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showRaw, setShowRaw] = useState(false);
 
   const canSubmit = form.prompt.trim().length >= 10 && !isPending;
 
-  const handleUpdate = <Key extends keyof DemoFormState>(
+  const handleUpdate = <Key extends keyof PlannerFormState>(
     key: Key,
-    value: DemoFormState[Key]
+    value: PlannerFormState[Key]
   ) => {
     setForm((previous) => ({
       ...previous,
@@ -87,7 +34,7 @@ export function TripIntakeDemo() {
     }));
   };
 
-  const handleSampleClick = (sample: (typeof SAMPLE_PROMPTS)[number]) => {
+  const handleSampleClick = (sample: (typeof PLANNER_SAMPLE_PROMPTS)[number]) => {
     setForm({ prompt: sample.value, language: sample.language });
     setError(null);
     setItinerary(null);
@@ -115,8 +62,8 @@ export function TripIntakeDemo() {
         const payload = await response.json();
         const itineraryPayload =
           (payload && typeof payload === "object" && "itinerary" in payload
-            ? (payload as { itinerary: DemoItineraryResponse }).itinerary
-            : (payload as DemoItineraryResponse)) ?? null;
+            ? (payload as { itinerary: ItineraryResponse }).itinerary
+            : (payload as ItineraryResponse)) ?? null;
 
         if (!response.ok || !itineraryPayload) {
           throw new Error(
@@ -179,7 +126,7 @@ export function TripIntakeDemo() {
         </label>
 
         <div className="flex flex-wrap items-center gap-2">
-          {SAMPLE_PROMPTS.map((sample) => {
+          {PLANNER_SAMPLE_PROMPTS.map((sample) => {
             const isActive = form.prompt === sample.value && form.language === sample.language;
             return (
               <button
@@ -205,7 +152,9 @@ export function TripIntakeDemo() {
               <span className="uppercase tracking-[0.3em] text-indigo-400">Language</span>
               <select
                 value={form.language}
-                onChange={(event) => handleUpdate("language", event.target.value as DemoLanguage)}
+                onChange={(event) =>
+                  handleUpdate("language", event.target.value as PlannerLanguage)
+                }
                 className="rounded-2xl border border-indigo-100 px-3 py-2 text-xs font-semibold text-slate-700 focus:border-indigo-300 focus:outline-none"
               >
                 <option value="zh">中文</option>
@@ -224,7 +173,7 @@ export function TripIntakeDemo() {
             <button
               type="button"
               onClick={() => {
-                setForm(DEFAULT_STATE);
+                setForm(DEFAULT_PLANNER_STATE);
                 setError(null);
                 setItinerary(null);
                 setShowRaw(false);
