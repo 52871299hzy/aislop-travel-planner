@@ -3,6 +3,7 @@ import { Navigation } from "@/components/navigation";
 import { CallToAction } from "@/components/sections/call-to-action";
 import { FeatureHighlights } from "@/components/sections/feature-highlights";
 import { HeroSection } from "@/components/sections/hero";
+import { LiveDemoSection } from "@/components/sections/live-demo";
 import { IntegrationsSection } from "@/components/sections/integrations";
 import { PlannerWorkflow } from "@/components/sections/planner-workflow";
 import { VoiceAssistantSection } from "@/components/sections/voice-assistant";
@@ -16,6 +17,7 @@ export default function Home() {
         <FeatureHighlights />
         <PlannerWorkflow />
         <VoiceAssistantSection />
+  <LiveDemoSection />
         <IntegrationsSection />
         <CallToAction />
       </main>
