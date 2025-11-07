@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 
 import {
@@ -15,6 +16,11 @@ import type {
 
 const FALLBACK_BUDGET_AMOUNT = 8000;
 const FALLBACK_BUDGET_CURRENCY = "CNY";
+const HISTORY_PAGE_SIZE = 6;
+const SAVE_STATUS_RESET_DELAY = 4000;
+
+type SaveStatus = "idle" | "saving" | "saved" | "error";
+type HistoryFetchResult = "success" | "unauthorized" | "error";
 
 export function PlannerWorkspace() {
   const [form, setForm] = useState<PlannerFormState>(DEFAULT_PLANNER_STATE);
@@ -22,6 +28,15 @@ export function PlannerWorkspace() {
   const [itinerary, setItinerary] = useState<ItineraryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showRaw, setShowRaw] = useState(false);
+  const [history, setHistory] = useState<PlannerHistoryEntry[]>([]);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyPage, setHistoryPage] = useState(0);
+  const [historyHasMore, setHistoryHasMore] = useState(false);
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const canSubmit = form.prompt.trim().length >= 10 && !isPending;
 
@@ -42,6 +57,83 @@ export function PlannerWorkspace() {
     setItinerary(null);
   };
 
+  const fetchHistory = useCallback(
+    async ({
+      page = 0,
+      append = false,
+    }: { page?: number; append?: boolean } = {}): Promise<HistoryFetchResult> => {
+      if (append) {
+        setHistoryLoadingMore(true);
+      } else {
+        setHistoryLoading(true);
+      }
+
+      try {
+        setHistoryError(null);
+        const params = new URLSearchParams({
+          limit: HISTORY_PAGE_SIZE.toString(),
+          offset: String(page * HISTORY_PAGE_SIZE),
+        });
+        const response = await fetch(`/api/trips?${params.toString()}`);
+
+        if (response.status === 401) {
+          setHistory([]);
+          setHistoryHasMore(false);
+          setHistoryPage(0);
+          setIsAuthenticated(false);
+          return "unauthorized";
+        }
+
+        if (!response.ok) {
+          throw new Error("Failed to load history");
+        }
+
+        const payload = await response.json();
+        const entries = Array.isArray(payload?.trips)
+          ? (payload.trips as PlannerHistoryEntry[])
+          : [];
+        const pagination = payload?.pagination ?? {};
+        const hasMore =
+          typeof pagination?.hasMore === "boolean"
+            ? Boolean(pagination.hasMore)
+            : entries.length === HISTORY_PAGE_SIZE;
+
+        if (append) {
+          setHistory((previous) => [...previous, ...entries]);
+        } else {
+          setHistory(entries);
+        }
+
+        setHistoryHasMore(hasMore);
+        setHistoryPage(page);
+        setIsAuthenticated(true);
+        return "success";
+      } catch (exception) {
+        const message =
+          exception instanceof Error ? exception.message : "Failed to load history";
+        setHistoryError(message);
+        return "error";
+      } finally {
+        if (append) {
+          setHistoryLoadingMore(false);
+        } else {
+          setHistoryLoading(false);
+        }
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    void fetchHistory({ page: 0 });
+  }, [fetchHistory]);
+
+  useEffect(() => {
+    if (saveStatus === "idle" || saveStatus === "saving") return;
+    const timeout = window.setTimeout(() => setSaveStatus("idle"), SAVE_STATUS_RESET_DELAY);
+    return () => window.clearTimeout(timeout);
+  }, [saveStatus]);
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canSubmit) return;
@@ -50,6 +142,7 @@ export function PlannerWorkspace() {
       setError(null);
       setShowRaw(false);
       setItinerary(null);
+      setSaveStatus("saving");
 
       try {
         const response = await fetch("/api/itinerary", {
@@ -76,10 +169,17 @@ export function PlannerWorkspace() {
         }
 
         setItinerary(itineraryPayload);
+        const result = await fetchHistory({ page: 0 });
+        if (result === "success") {
+          setSaveStatus("saved");
+        } else {
+          setSaveStatus("error");
+        }
       } catch (exception) {
         const message =
           exception instanceof Error ? exception.message : "Unexpected itinerary error";
         setError(message);
+        setSaveStatus("error");
       }
     });
   };
@@ -90,6 +190,44 @@ export function PlannerWorkspace() {
     setShowRaw(false);
     setItinerary(null);
   };
+
+  const handleLoadMore = useCallback(async () => {
+    if (!historyHasMore || historyLoadingMore) return;
+    const nextPage = historyPage + 1;
+    await fetchHistory({ page: nextPage, append: true });
+  }, [fetchHistory, historyHasMore, historyLoadingMore, historyPage]);
+
+  const handleDeleteEntry = useCallback(
+    async (entryId: string) => {
+      setHistoryError(null);
+      setDeletingId(entryId);
+      try {
+        const response = await fetch(`/api/trips/${entryId}`, { method: "DELETE" });
+
+        if (response.status === 401) {
+          setIsAuthenticated(false);
+          throw new Error("Please sign in to manage saved itineraries");
+        }
+
+        if (!response.ok) {
+          throw new Error("Failed to delete itinerary");
+        }
+
+        await fetchHistory({ page: 0 });
+      } catch (exception) {
+        const message =
+          exception instanceof Error ? exception.message : "Failed to delete itinerary";
+        setHistoryError(message);
+      } finally {
+        setDeletingId(null);
+      }
+    },
+    [fetchHistory]
+  );
+
+  const handleRefresh = useCallback(async () => {
+    await fetchHistory({ page: 0 });
+  }, [fetchHistory]);
 
   const days = useMemo(() => itinerary?.days ?? [], [itinerary]);
   const promptLength = form.prompt.trim().length;
@@ -128,7 +266,19 @@ export function PlannerWorkspace() {
           showRaw={showRaw}
         />
       </div>
-      <PlannerHistoryPlaceholder />
+      <PlannerHistoryPanel
+        entries={history}
+        error={historyError}
+        isLoading={historyLoading}
+        isLoadingMore={historyLoadingMore}
+        hasMore={historyHasMore}
+        onRefresh={handleRefresh}
+        onLoadMore={handleLoadMore}
+        onDelete={handleDeleteEntry}
+        deletingId={deletingId}
+        saveStatus={saveStatus}
+        isAuthenticated={isAuthenticated}
+      />
     </div>
   );
 }
@@ -426,33 +576,187 @@ function LoadingSkeleton() {
   );
 }
 
-function PlannerHistoryPlaceholder() {
+type PlannerHistoryEntry = {
+  id: string;
+  title: string;
+  created_at: string;
+  provider?: string | null;
+  itinerary?: Pick<ItineraryResponse, "days">;
+};
+
+type PlannerHistoryPanelProps = {
+  entries: PlannerHistoryEntry[];
+  error: string | null;
+  isLoading: boolean;
+  isLoadingMore: boolean;
+  hasMore: boolean;
+  onRefresh: () => Promise<void>;
+  onLoadMore: () => Promise<void>;
+  onDelete: (entryId: string) => Promise<void>;
+  deletingId: string | null;
+  saveStatus: SaveStatus;
+  isAuthenticated: boolean | null;
+};
+
+function PlannerHistoryPanel({
+  entries,
+  error,
+  isLoading,
+  isLoadingMore,
+  hasMore,
+  onRefresh,
+  onLoadMore,
+  onDelete,
+  deletingId,
+  saveStatus,
+  isAuthenticated,
+}: PlannerHistoryPanelProps) {
+  const hasTrips = entries.length > 0;
+  const statusLabels: Record<SaveStatus, string> = {
+    idle: "History up to date",
+    saving: "Saving itinerary...",
+    saved: "Itinerary saved",
+    error: "Failed to save history",
+  };
+  const statusStyles: Record<SaveStatus, string> = {
+    idle: "border-indigo-100 bg-white text-indigo-400",
+    saving: "border-indigo-200 bg-indigo-500/10 text-indigo-600",
+    saved: "border-emerald-200 bg-emerald-500/10 text-emerald-600",
+    error: "border-rose-200 bg-rose-500/10 text-rose-600",
+  };
+  const showStatusChip = saveStatus !== "idle";
+
   return (
     <div className="border-t border-indigo-100/70 bg-gradient-to-r from-white via-indigo-50/30 to-white p-6">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-indigo-400">
-            Travel co-pilot roadmap
-          </p>
-          <h3 className="text-xl font-semibold text-slate-900">
-            Save itineraries and revisit them anytime
-          </h3>
-          <p className="mt-2 text-sm text-slate-500">
-            Soon you’ll be able to bookmark drafts, compare versions, and share plans with your travel
-            partners—all synced via Supabase.
-          </p>
-        </div>
-        <div className="flex flex-col items-start gap-3 sm:items-end">
-          <button
-            type="button"
-            className="inline-flex items-center justify-center rounded-2xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-500/30 transition hover:bg-indigo-500"
-          >
-            Join beta waitlist
-          </button>
-          <p className="text-[11px] text-indigo-300">
-            Already mapping out features like collaborative notes, budget tracking, and Gaode map embeds.
-          </p>
-        </div>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+        <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-indigo-400">
+              Recent itineraries
+            </p>
+            <h3 className="text-xl font-semibold text-slate-900">
+              Auto-saved after every generation
+            </h3>
+            <p className="mt-1 text-sm text-slate-500">
+              We keep the latest drafts so you can revisit and refine them later.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {showStatusChip ? (
+              <span
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.3em] ${statusStyles[saveStatus]}`}
+              >
+                {saveStatus === "saving" ? (
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-current" aria-hidden />
+                ) : null}
+                {statusLabels[saveStatus]}
+              </span>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                void onRefresh();
+              }}
+              className="inline-flex items-center justify-center rounded-full border border-indigo-200 px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300 hover:bg-white"
+            >
+              Refresh
+            </button>
+          </div>
+        </header>
+
+        {isAuthenticated === false ? (
+          <div className="rounded-3xl border border-indigo-100 bg-white/70 p-6 text-sm text-slate-600">
+            You need to be signed in to view previously saved itineraries.
+            <div className="mt-3">
+              <Link
+                href="/login?next=/app"
+                className="inline-flex items-center rounded-full border border-indigo-200 px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300 hover:bg-white"
+              >
+                Sign in
+              </Link>
+            </div>
+          </div>
+        ) : isLoading ? (
+          <div className="flex items-center gap-3 rounded-3xl border border-dashed border-indigo-200 bg-white/60 p-6 text-sm text-indigo-400">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-400" aria-hidden />
+            Loading recent itineraries...
+          </div>
+        ) : error ? (
+          <div className="rounded-3xl border border-rose-200 bg-rose-50/80 p-6 text-sm text-rose-600">
+            {error}
+          </div>
+        ) : hasTrips ? (
+          <div className="space-y-4">
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {entries.map((trip) => {
+                const createdAt = new Date(trip.created_at).toLocaleString();
+                const dayCount = trip.itinerary?.days?.length ?? 0;
+                const isDeleting = deletingId === trip.id;
+                return (
+                  <li
+                    key={trip.id}
+                    className="rounded-3xl border border-indigo-100 bg-white/80 p-5 shadow-sm shadow-indigo-100/50"
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-300">
+                      {createdAt}
+                    </p>
+                    <h4 className="mt-2 text-base font-semibold text-slate-900">{trip.title}</h4>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {dayCount} day{dayCount === 1 ? "" : "s"} • Provider: {trip.provider ?? "unknown"}
+                    </p>
+                    <p className="mt-2 text-xs text-slate-400">
+                      Saved automatically after drafting.
+                    </p>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/app/trips/${trip.id}`}
+                          className="inline-flex items-center rounded-full border border-indigo-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300 hover:bg-white"
+                        >
+                          Open itinerary
+                        </Link>
+                        <a
+                          href={`/api/trips/${trip.id}`}
+                          className="inline-flex items-center rounded-full border border-indigo-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-indigo-400 transition hover:border-indigo-300 hover:bg-white"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          View raw JSON
+                        </a>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void onDelete(trip.id);
+                        }}
+                        disabled={isDeleting}
+                        className="inline-flex items-center rounded-full border border-rose-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-rose-500 transition hover:border-rose-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isDeleting ? "Deleting..." : "Delete"}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {hasMore ? (
+              <button
+                type="button"
+                onClick={() => {
+                  void onLoadMore();
+                }}
+                disabled={isLoadingMore}
+                className="w-full rounded-full border border-indigo-200 px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+              >
+                {isLoadingMore ? "Loading more..." : "Load more"}
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <div className="rounded-3xl border border-dashed border-indigo-200 bg-white/60 p-6 text-sm text-indigo-400">
+            Generate an itinerary to see it appear here.
+          </div>
+        )}
       </div>
     </div>
   );
