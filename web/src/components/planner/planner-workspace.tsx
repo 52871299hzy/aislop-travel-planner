@@ -13,6 +13,8 @@ import type {
   PlannerFormState,
   PlannerLanguage,
 } from "@/lib/types/itinerary";
+import { MapCanvas } from "@/components/map/map-canvas";
+import { useItineraryMarkers } from "@/hooks/use-itinerary-markers";
 
 const FALLBACK_BUDGET_AMOUNT = 8000;
 const FALLBACK_BUDGET_CURRENCY = "CNY";
@@ -453,6 +455,12 @@ function PlannerResults({
   setShowRaw,
   showRaw,
 }: ResultsProps) {
+  const {
+    markers: mapMarkers,
+    status: geocodeStatus,
+    error: geocodeError,
+  } = useItineraryMarkers(itinerary);
+
   return (
     <section className="flex flex-col gap-6">
       <header className="rounded-3xl border border-indigo-100 bg-indigo-50/50 p-6 shadow-inner shadow-indigo-100">
@@ -494,6 +502,39 @@ function PlannerResults({
           </span>
         </div>
       </header>
+
+      {itinerary ? (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">
+              Trip map overview
+            </h3>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-indigo-200/40 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-indigo-400">
+                Gaode maps
+              </span>
+              {geocodeStatus === "loading" ? (
+                <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-indigo-300">
+                  定位中…
+                </span>
+              ) : null}
+              {geocodeStatus === "error" && !geocodeError ? (
+                <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-rose-400">
+                  图钉不可用
+                </span>
+              ) : null}
+            </div>
+          </div>
+          <MapCanvas className="h-72 w-full" markers={mapMarkers} />
+          {geocodeError ? (
+            <p className="text-xs text-rose-400">{geocodeError}</p>
+          ) : mapMarkers.length === 0 ? (
+            <p className="text-xs text-indigo-300">
+              Pins will appear when itinerary items include coordinate data.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       <div className="space-y-4">
         {isPending ? (

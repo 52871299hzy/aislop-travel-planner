@@ -10,6 +10,7 @@ export type ItineraryItem = {
   title: string;
   description?: string;
   location?: string;
+  coordinates?: [number, number];
 };
 
 export type ItineraryDay = {
