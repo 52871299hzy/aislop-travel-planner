@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { createSupabaseRscClient } from "@/lib/supabase/rsc-client";
 import type { ItineraryResponse, PlannerLanguage } from "@/lib/types/itinerary";
-import { TripMapSection } from "./trip-map-section";
+import { TripItineraryViewer } from "./trip-map-section";
 
 export const dynamic = "force-dynamic";
 
@@ -70,10 +70,9 @@ export default async function TripDetailPage({
   const trip = data as TripRow;
 
   const itinerary = trip.itinerary;
-  const days: ItineraryResponse["days"] = itinerary?.days ?? [];
   const summary = itinerary?.travelerSummary ?? "This itinerary does not include a summary.";
   const provider = trip.provider ?? itinerary?.provider ?? "Unknown provider";
-  const itineraryForMap = itinerary ? { ...itinerary, provider } : null;
+  const itineraryForViewer = itinerary ? { ...itinerary, provider } : null;
   const budget = itinerary?.budget ?? trip.budget ?? null;
   const budgetEstimate = budget?.totalEstimate ?? FALLBACK_BUDGET_AMOUNT;
   const budgetCurrency = budget?.currency ?? FALLBACK_BUDGET_CURRENCY;
@@ -151,51 +150,13 @@ export default async function TripDetailPage({
         ) : null}
       </section>
 
-      {itineraryForMap ? <TripMapSection itinerary={itineraryForMap} /> : null}
-
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold text-white">Day-by-day itinerary</h2>
-        {days.length > 0 ? (
-          <div className="grid gap-4">
-            {days.map((day) => (
-              <article
-                key={day.day}
-                className="rounded-3xl border border-indigo-100 bg-white/90 p-6 shadow-lg shadow-indigo-100/50"
-              >
-                <header className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">
-                    Day {day.day} · {day.theme}
-                  </p>
-                </header>
-                <p className="mt-3 text-sm text-slate-600">{day.summary}</p>
-                {day.items?.length ? (
-                  <ul className="mt-4 space-y-3 text-sm text-slate-600">
-                    {day.items.map((item, index) => (
-                      <li
-                        key={`${day.day}-${index}`}
-                        className="rounded-2xl border border-indigo-100 bg-white/80 p-4 shadow-sm"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] uppercase tracking-[0.25em] text-indigo-300">
-                          <span>{item.time ?? "Anytime"}</span>
-                          {item.location ? <span>{item.location}</span> : null}
-                        </div>
-                        <p className="mt-2 text-sm font-semibold text-indigo-700">{item.title}</p>
-                        {item.description ? (
-                          <p className="mt-1 text-sm text-slate-600">{item.description}</p>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-3xl border border-dashed border-indigo-200 bg-white/60 p-6 text-sm text-indigo-300">
-            This itinerary does not include day-level details yet.
-          </div>
-        )}
-      </section>
+      {itineraryForViewer ? (
+        <TripItineraryViewer itinerary={itineraryForViewer} />
+      ) : (
+        <section className="rounded-3xl border border-dashed border-indigo-200 bg-white/60 p-6 text-sm text-indigo-300">
+          This itinerary does not include map details yet.
+        </section>
+      )}
 
       {rawJson ? (
         <section className="space-y-2">

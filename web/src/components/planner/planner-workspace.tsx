@@ -540,35 +540,45 @@ function PlannerResults({
         {isPending ? (
           <LoadingSkeleton />
         ) : itinerary ? (
-          days.map((day) => (
-            <article key={day.day} className="rounded-3xl border border-indigo-100 bg-white/90 p-5 shadow">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">
-                  Day {day.day} · {day.theme}
-                </p>
-              </div>
-              <p className="mt-2 text-sm text-slate-700">{day.summary}</p>
-              {day.items && day.items.length > 0 ? (
-                <ul className="mt-4 space-y-3 text-sm text-slate-600">
-                  {day.items.map((item, index) => (
-                    <li
-                      key={`${day.day}-${index}`}
-                      className="rounded-2xl border border-indigo-100 bg-white/80 p-4 shadow-sm"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] uppercase tracking-[0.25em] text-indigo-300">
-                        <span>{item.time ?? "Anytime"}</span>
-                        {item.location ? <span>{item.location}</span> : null}
-                      </div>
-                      <p className="mt-2 text-sm font-semibold text-indigo-700">{item.title}</p>
-                      {item.description ? (
-                        <p className="mt-1 text-sm text-slate-600">{item.description}</p>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </article>
-          ))
+          days.map((day, dayIndex) => {
+            const displayDayNumber =
+              typeof day.day === "number" && Number.isFinite(day.day)
+                ? day.day
+                : dayIndex + 1;
+
+            return (
+              <article
+                key={`day-${displayDayNumber}-section-${dayIndex}`}
+                className="rounded-3xl border border-indigo-100 bg-white/90 p-5 shadow"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">
+                    Day {displayDayNumber} · {day.theme}
+                  </p>
+                </div>
+                <p className="mt-2 text-sm text-slate-700">{day.summary}</p>
+                {day.items && day.items.length > 0 ? (
+                  <ul className="mt-4 space-y-3 text-sm text-slate-600">
+                    {day.items.map((item, itemIndex) => (
+                      <li
+                        key={`day-${displayDayNumber}-item-${itemIndex}`}
+                        className="rounded-2xl border border-indigo-100 bg-white/80 p-4 shadow-sm"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] uppercase tracking-[0.25em] text-indigo-300">
+                          <span>{item.time ?? "Anytime"}</span>
+                          {item.location ? <span>{item.location}</span> : null}
+                        </div>
+                        <p className="mt-2 text-sm font-semibold text-indigo-700">{item.title}</p>
+                        {item.description ? (
+                          <p className="mt-1 text-sm text-slate-600">{item.description}</p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </article>
+            );
+          })
         ) : (
           <div className="rounded-3xl border border-dashed border-indigo-200 bg-white/70 p-8 text-sm text-indigo-300">
             Submit a detailed prompt to generate the multi-day itinerary timeline. Days will appear here
@@ -773,20 +783,6 @@ type HistoryTripCardProps = {
 function HistoryTripCard({ trip, isDeleting, onDelete }: HistoryTripCardProps) {
   const createdAt = new Date(trip.created_at).toLocaleString();
   const dayCount = trip.itinerary?.days?.length ?? 0;
-  const itinerarySource = useMemo(() => {
-    if (!trip.itinerary) return null;
-    return {
-      ...trip.itinerary,
-      provider: trip.provider ?? undefined,
-    };
-  }, [trip.itinerary, trip.provider]);
-
-  const { markers, status, error } = useItineraryMarkers(itinerarySource, {
-    geocode: Boolean(itinerarySource),
-    maxNewGeocodes: 0,
-  });
-
-  const hasItinerary = dayCount > 0;
 
   return (
     <li className="rounded-3xl border border-indigo-100 bg-white/80 p-5 shadow-sm shadow-indigo-100/50">
@@ -798,20 +794,10 @@ function HistoryTripCard({ trip, isDeleting, onDelete }: HistoryTripCardProps) {
         {dayCount} day{dayCount === 1 ? "" : "s"} • Provider: {trip.provider ?? "unknown"}
       </p>
       <p className="mt-2 text-xs text-slate-400">Saved automatically after drafting.</p>
-      {hasItinerary ? (
-        <div className="mt-4 space-y-2 rounded-2xl border border-indigo-100 bg-white/70 p-3">
-          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.3em] text-indigo-400">
-            <span>Map preview</span>
-            {status === "loading" ? <span className="text-indigo-300">定位中…</span> : null}
-            {status === "error" && !error ? <span className="text-rose-400">图钉不可用</span> : null}
-          </div>
-          <MapCanvas className="h-48 w-full" markers={markers} />
-          {error ? (
-            <p className="text-[11px] text-rose-400">{error}</p>
-          ) : markers.length === 0 ? (
-            <p className="text-[11px] text-indigo-300">No cached pins yet for this trip.</p>
-          ) : null}
-        </div>
+      {dayCount > 0 ? (
+        <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.25em] text-indigo-300">
+          Open the itinerary to explore the interactive map and highlights.
+        </p>
       ) : null}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
