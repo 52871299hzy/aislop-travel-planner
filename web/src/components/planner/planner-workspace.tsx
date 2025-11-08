@@ -15,6 +15,7 @@ import type {
 } from "@/lib/types/itinerary";
 import { MapCanvas } from "@/components/map/map-canvas";
 import { useItineraryMarkers } from "@/hooks/use-itinerary-markers";
+import { VoiceCaptureControl } from "@/components/voice/voice-capture-control";
 
 const FALLBACK_BUDGET_AMOUNT = 8000;
 const FALLBACK_BUDGET_CURRENCY = "CNY";
@@ -193,6 +194,22 @@ export function PlannerWorkspace() {
     setItinerary(null);
   };
 
+  const handleVoiceTranscript = useCallback(
+    ({ transcript }: { transcript: string; confidence?: number }) => {
+      if (!transcript) return;
+      setForm((previous) => {
+        const current = previous.prompt.trim();
+        const nextPrompt = current.length > 0 ? `${current}\n${transcript}` : transcript;
+        return {
+          ...previous,
+          prompt: nextPrompt,
+        };
+      });
+      setError(null);
+    },
+    []
+  );
+
   const handleLoadMore = useCallback(async () => {
     if (!historyHasMore || historyLoadingMore) return;
     const nextPage = historyPage + 1;
@@ -253,6 +270,7 @@ export function PlannerWorkspace() {
           handleSampleClick={handleSampleClick}
           handleSubmit={handleSubmit}
           handleUpdate={handleUpdate}
+          handleVoiceTranscript={handleVoiceTranscript}
           isPending={isPending}
           promptLength={promptLength}
         />
@@ -296,6 +314,7 @@ type ComposerProps = {
     key: Key,
     value: PlannerFormState[Key]
   ) => void;
+  handleVoiceTranscript: (result: { transcript: string; confidence?: number }) => void;
   isPending: boolean;
   promptLength: number;
 };
@@ -308,6 +327,7 @@ function PlannerComposer({
   handleSampleClick,
   handleSubmit,
   handleUpdate,
+  handleVoiceTranscript,
   isPending,
   promptLength,
 }: ComposerProps) {
@@ -372,15 +392,13 @@ function PlannerComposer({
             </span>
           </div>
           <div className="grid gap-2 text-xs text-slate-500">
-            <button
-              type="button"
-              className="flex items-center justify-between rounded-xl border border-indigo-200/60 bg-white px-3 py-2 text-left transition hover:border-indigo-300 hover:bg-indigo-50/80"
-              title="Voice capture will let travelers speak requests on the go"
-              disabled
-            >
-              <span className="font-semibold text-indigo-600">🎙️ Voice capture</span>
-              <span className="text-[10px] uppercase tracking-[0.3em] text-indigo-300">Soon</span>
-            </button>
+            <VoiceCaptureControl
+              language={form.language}
+              disabled={isPending}
+              onTranscript={(result) => {
+                handleVoiceTranscript(result);
+              }}
+            />
             <button
               type="button"
               className="flex items-center justify-between rounded-xl border border-indigo-200/60 bg-white px-3 py-2 text-left transition hover:border-indigo-300 hover:bg-indigo-50/80"

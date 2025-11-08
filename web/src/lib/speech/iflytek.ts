@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import WebSocket from "ws";
 
 import { serverEnv } from "@/lib/env";
 
@@ -36,32 +37,16 @@ export async function transcribeWithIFlytek(
     };
   }
 
+  const languageCode = resolveLanguage(options.language);
+  const audioProfile = resolveAudioProfile(options.format);
+  const accent = resolveAccent(languageCode);
+
   try {
     const audioBuffer = Buffer.from(audio);
     const base64Audio = audioBuffer.toString("base64");
 
-    const requestBody = {
-      common: {
-        app_id: IFLYTEK_APP_ID,
-      },
-      business: {
-        aue: options.format ?? "raw",
-        auf: "audio/L16;rate=16000",
-        vcn: "xiaoyan",
-        language: options.language ?? "cn",
-      },
-      data: {
-        status: 2,
-        format: options.format ?? "pcm",
-        encoding: "base64",
-        audio: base64Audio,
-      },
-    };
-
-    const bodyString = JSON.stringify(requestBody);
-
     const date = new Date().toUTCString();
-    const signatureOrigin = `host: iat-api.xfyun.cn\ndate: ${date}\nPOST /v2/iat HTTP/1.1`;
+    const signatureOrigin = `host: iat-api.xfyun.cn\ndate: ${date}\nGET /v2/iat HTTP/1.1`;
     const signatureSha = crypto
       .createHmac("sha256", IFLYTEK_API_SECRET)
       .update(signatureOrigin)
@@ -70,40 +55,145 @@ export async function transcribeWithIFlytek(
     const authorizationOrigin = `api_key="${IFLYTEK_API_KEY}", algorithm="hmac-sha256", headers="host date request-line", signature="${signatureSha}"`;
     const authorization = Buffer.from(authorizationOrigin).toString("base64");
 
-    const response = await fetch(IFLYTEK_ENDPOINT, {
-      method: "POST",
-      headers: {
-        Accept: "application/json,version=1.0",
-        "Content-Type": "application/json",
-        Host: "iat-api.xfyun.cn",
-        Date: date,
-        Authorization: authorization,
-      },
-      body: bodyString,
+    const query = new URLSearchParams({
+      authorization,
+      date,
+      host: "iat-api.xfyun.cn",
+    }).toString();
+
+    const wsUrl = `${IFLYTEK_ENDPOINT.replace("https://", "wss://")}?${query}`;
+
+    return await new Promise<TranscriptionResult>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        cleanup(new Error("IFlytek transcription timed out"));
+      }, 20000);
+
+      let finalMetadata: Record<string, unknown> | undefined;
+      const words: string[] = [];
+      let settled = false;
+
+      const ws = new WebSocket(wsUrl, {
+        headers: {
+          Host: "iat-api.xfyun.cn",
+        },
+      });
+
+      function cleanup(error?: Error, result?: TranscriptionResult) {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        clearTimeout(timeout);
+        if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+          try {
+            ws.close();
+          } catch {
+            /* noop */
+          }
+        }
+        if (error) {
+          reject(error);
+        } else if (result) {
+          resolve(result);
+        }
+      }
+
+      ws.on("open", () => {
+        const common = { app_id: IFLYTEK_APP_ID };
+        const business: Record<string, unknown> = {
+          domain: "iat",
+          language: languageCode,
+        };
+
+        if (accent) {
+          business.accent = accent;
+        }
+
+        ws.send(
+          JSON.stringify({
+            common,
+            business,
+            data: {
+              status: 0,
+              format: audioProfile.format,
+              encoding: audioProfile.encoding,
+              audio: base64Audio,
+            },
+          })
+        );
+
+        ws.send(
+          JSON.stringify({
+            common,
+            business,
+            data: {
+              status: 2,
+              format: audioProfile.format,
+              encoding: audioProfile.encoding,
+              audio: "",
+            },
+          })
+        );
+      });
+
+      ws.on("message", (payload) => {
+        try {
+          const text = typeof payload === "string" ? payload : payload.toString();
+          const json = JSON.parse(text) as Record<string, unknown>;
+          finalMetadata = json;
+
+          const code = typeof json.code === "number" ? json.code : 0;
+          if (code !== 0) {
+            const desc =
+              (typeof json.message === "string" && json.message) ||
+              (typeof json.desc === "string" && json.desc) ||
+              (typeof json.error === "string" && json.error) ||
+              `IFlytek error code ${code}`;
+            cleanup(new Error(desc));
+            return;
+          }
+
+          const data = json.data as { result?: { ws?: Array<{ cw?: Array<{ w: string }> }> }; status?: number } | undefined;
+          const resultWs = data?.result?.ws ?? [];
+          resultWs.forEach((segment) => {
+            segment.cw?.forEach((candidate) => {
+              if (candidate.w) {
+                words.push(candidate.w);
+              }
+            });
+          });
+
+          if (data?.status === 2) {
+            cleanup(undefined, {
+              status: "success",
+              transcript: words.join("").trim(),
+              confidence: undefined,
+              metadata: finalMetadata,
+            });
+          }
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : "Failed to parse IFlytek response";
+          cleanup(new Error(message));
+        }
+      });
+
+      ws.on("error", (event) => {
+        const message =
+          event instanceof Error ? event.message : "Unexpected IFlytek websocket error";
+        cleanup(new Error(message));
+      });
+
+      ws.on("close", (code) => {
+        if (!settled) {
+          const message =
+            words.length > 0
+              ? "IFlytek connection closed unexpectedly after receiving partial transcript"
+              : `IFlytek connection closed (${code}) before transcript was received`;
+          cleanup(new Error(message));
+        }
+      });
     });
-
-    if (!response.ok) {
-      const text = await response.text();
-      return {
-        status: "error",
-        transcript: "",
-        message: text || "IFlytek transcription failed",
-      };
-    }
-
-    const json = (await response.json()) as Record<string, unknown>;
-
-    const data = json.data as Record<string, unknown> | undefined;
-    const result = data?.result as { ws?: Array<{ cw?: Array<{ w: string }> }> } | undefined;
-    const words =
-      result?.ws?.flatMap((segment) => segment.cw?.map((candidate) => candidate.w ?? "") ?? []) ?? [];
-
-    return {
-      status: "success",
-      transcript: words.join("").trim(),
-      confidence: undefined,
-      metadata: json,
-    };
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Unexpected IFlytek transcription error";
@@ -114,3 +204,34 @@ export async function transcribeWithIFlytek(
     };
   }
 }
+
+function resolveLanguage(language: TranscriptionOptions["language"]): string {
+  if (language === "en") {
+    return "en_us";
+  }
+  return "zh_cn";
+}
+
+function resolveAudioProfile(format: TranscriptionOptions["format"]) {
+  const normalized = (format ?? "pcm").toLowerCase();
+
+  if (normalized === "mp3") {
+    return {
+      format: "audio/mpeg",
+      encoding: "raw",
+    } as const;
+  }
+
+  return {
+    format: "audio/L16;rate=16000",
+    encoding: "raw",
+  } as const;
+}
+
+function resolveAccent(languageCode: string): string | undefined {
+  if (languageCode === "zh_cn") {
+    return "mandarin";
+  }
+  return undefined;
+}
+
