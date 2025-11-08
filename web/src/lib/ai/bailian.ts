@@ -4,6 +4,7 @@ import type {
   StructuredTripRequest,
   TripRequest,
 } from "@/lib/schemas/trip";
+import type { ItineraryResponse } from "@/lib/types/itinerary";
 
 const BAILIAN_ENDPOINT =
   "https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation";
@@ -50,6 +51,11 @@ type NormalizedTripRequest = StructuredTripRequest & {
 
 type ParsedItinerary = Omit<GeneratedItinerary, "provider"> & {
   provider?: GeneratedItinerary["provider"];
+};
+
+type AssistantResponse = {
+  answer: string;
+  provider: GeneratedItinerary["provider"];
 };
 
 const DEFAULT_DURATION_DAYS = 5;
@@ -480,12 +486,114 @@ export async function generateItinerary(
   };
 }
 
+async function askTripAssistant(
+  itinerary: ItineraryResponse,
+  question: string,
+  language: "zh" | "en" = "zh"
+): Promise<AssistantResponse> {
+  const trimmedQuestion = question.trim();
+  if (!trimmedQuestion) {
+    return {
+      answer:
+        language === "en"
+          ? "Please share what you would like to know about this trip."
+          : "请告诉我你想了解的行程细节。",
+      provider: "mock",
+    };
+  }
+
+  if (!serverEnv.ALIYUN_BAILIAN_API_KEY) {
+    return {
+      answer:
+        language === "en"
+          ? "The travel assistant is unavailable because the AI service is not configured."
+          : "由于尚未配置 AI 服务，旅行助手暂不可用。",
+      provider: "mock",
+    };
+  }
+
+  const prompt = buildAssistantPrompt(itinerary, trimmedQuestion, language);
+
+  const payload = {
+    model: serverEnv.ALIYUN_BAILIAN_MODEL ?? "qwen-plus",
+    input: {
+      messages: [
+        {
+          role: "system",
+          content:
+            language === "en"
+              ? "You are Atlas, an expert travel assistant. Provide concise, actionable answers that reference the itinerary details when relevant."
+              : "你是 Atlas 智能旅行助手。请结合行程信息，用简洁且可执行的建议回答用户的问题。",
+        },
+        {
+          role: "user",
+          content: prompt,
+        },
+      ],
+    },
+    parameters: {
+      max_output_tokens: 600,
+      temperature: 0.6,
+    },
+  };
+
+  const response = await fetch(BAILIAN_ENDPOINT, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${serverEnv.ALIYUN_BAILIAN_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    return {
+      answer:
+        language === "en"
+          ? `Assistant response failed (${text || "unknown error"}). Please try again shortly.`
+          : `助手暂时无法回答（${text || "未知错误"}），请稍后再试。`,
+      provider: "mock",
+    };
+  }
+
+  const json = (await response.json()) as {
+    output?: { text?: string };
+    output_text?: string;
+  };
+
+  const assistantText =
+    typeof json?.output?.text === "string"
+      ? json.output.text
+      : typeof json?.output_text === "string"
+      ? json.output_text
+      : null;
+
+  if (!assistantText) {
+    return {
+      answer:
+        language === "en"
+          ? "I couldn't generate a helpful reply. Please rephrase your question."
+          : "暂时无法生成有效回答，请换个方式提问。",
+      provider: "mock",
+    };
+  }
+
+  return {
+    answer: assistantText.trim(),
+    provider: "aliyun-bailian",
+  };
+}
+
 export type {
   BudgetBreakdown,
   GeneratedItinerary,
   ItineraryDay,
   ItineraryItem,
+  AssistantResponse,
 };
+
+export { askTripAssistant };
 
 function buildPrompt(trip: NormalizedTripRequest) {
   const duration = resolveDuration(trip);
@@ -823,6 +931,60 @@ function createTemplateDays(trip: NormalizedTripRequest): ItineraryDay[] {
       },
     ],
   }));
+}
+
+function buildAssistantPrompt(
+  itinerary: ItineraryResponse,
+  question: string,
+  language: "zh" | "en"
+): string {
+  const lines: string[] = [];
+  const isEnglish = language === "en";
+
+  const titleLabel = isEnglish ? "Trip title" : "行程名称";
+  const summaryLabel = isEnglish ? "Summary" : "行程概览";
+  const dayLabel = isEnglish ? "Day" : "第";
+  const questionLabel = isEnglish ? "Traveler question" : "旅客提问";
+  const answerInstruction = isEnglish
+    ? "Answer in English with concise, actionable guidance."
+    : "请用中文回答，给出简洁且可执行的建议。";
+
+  if (itinerary.title) {
+    lines.push(`${titleLabel}: ${itinerary.title}`);
+  }
+
+  if (itinerary.travelerSummary) {
+    lines.push(`${summaryLabel}: ${itinerary.travelerSummary}`);
+  }
+
+  const days = Array.isArray(itinerary.days) ? itinerary.days : [];
+  days.slice(0, 6).forEach((day, index) => {
+    const displayNumber = typeof day.day === "number" ? day.day : index + 1;
+    const theme = day.theme ?? (isEnglish ? "Highlights" : "主题");
+    const prefix = isEnglish ? `Day ${displayNumber}` : `${dayLabel}${displayNumber}天`;
+    const items = Array.isArray(day.items) ? day.items : [];
+    const itemLines = items
+      .slice(0, 4)
+      .map((item) => {
+        const time = item.time ? `${item.time} ` : "";
+        const core = item.title ?? (isEnglish ? "Activity" : "活动");
+        const location = item.location ? ` @ ${item.location}` : "";
+        return `- ${time}${core}${location}`;
+      })
+      .join("\n");
+
+    const block = [`${prefix} · ${theme}`, day.summary ?? "", itemLines]
+      .filter((segment) => segment && segment.trim().length > 0)
+      .join("\n");
+    if (block) {
+      lines.push(block);
+    }
+  });
+
+  lines.push(`${questionLabel}: ${question}`);
+  lines.push(answerInstruction);
+
+  return lines.join("\n\n");
 }
 
 function isPromptTripRequest(trip: TripRequest): trip is PromptTripRequest {

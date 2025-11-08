@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { MapCanvas } from "@/components/map/map-canvas";
 import { createItemMarkerKey, useItineraryMarkers } from "@/hooks/use-itinerary-markers";
@@ -28,18 +28,12 @@ export function TripItineraryViewer({ itinerary }: TripItineraryViewerProps) {
 
   const [highlightedMarkerId, setHighlightedMarkerId] = useState<string | null>(null);
 
-  useEffect(() => {
-    setHighlightedMarkerId(null);
-  }, [itinerary]);
-
-  useEffect(() => {
-    if (
-      highlightedMarkerId &&
-      !Object.values(markerLookup).includes(highlightedMarkerId)
-    ) {
-      setHighlightedMarkerId(null);
+  const activeHighlightedMarkerId = useMemo(() => {
+    if (!highlightedMarkerId) {
+      return null;
     }
-  }, [markerLookup, highlightedMarkerId]);
+    return markerById[highlightedMarkerId] ? highlightedMarkerId : null;
+  }, [highlightedMarkerId, markerById]);
 
   const handleHighlight = useCallback((markerKey?: string) => {
     if (!markerKey) return;
@@ -62,7 +56,7 @@ export function TripItineraryViewer({ itinerary }: TripItineraryViewerProps) {
         <MapCanvas
           className="mt-4 h-80 w-full"
           markers={markers}
-          highlightedMarkerId={highlightedMarkerId}
+          highlightedMarkerId={activeHighlightedMarkerId}
         />
         {error ? (
           <p className="mt-3 text-xs text-rose-500">{error}</p>
@@ -102,7 +96,7 @@ export function TripItineraryViewer({ itinerary }: TripItineraryViewerProps) {
                       const itemKey = createItemMarkerKey(day.day, dayIndex, itemIndex);
                       const markerKey = markerLookup[itemKey];
                       const isHighlighted = Boolean(
-                        markerKey && highlightedMarkerId === markerKey
+                        markerKey && activeHighlightedMarkerId === markerKey
                       );
                       const markerDetails = markerKey ? markerById[markerKey] : null;
                       const navigateUrl = markerDetails

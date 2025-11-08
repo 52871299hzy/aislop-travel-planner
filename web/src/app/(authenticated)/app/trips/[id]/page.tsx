@@ -5,6 +5,7 @@ import { createSupabaseRscClient } from "@/lib/supabase/rsc-client";
 import type { ItineraryResponse, PlannerLanguage } from "@/lib/types/itinerary";
 import { TripItineraryViewer } from "./trip-map-section";
 import { TripBudgetPanel } from "./trip-budget-panel";
+import { TripAssistantPanel } from "./trip-assistant-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -208,6 +209,12 @@ export default async function TripDetailPage({
         expenses={expenses}
         defaultCurrency={budgetCurrency}
         language={plannerLanguage}
+      />
+
+      <TripAssistantPanel
+        tripId={trip.id}
+        language={plannerLanguage}
+        itineraryTitle={itineraryTitle}
       />
 
       {rawJson ? (

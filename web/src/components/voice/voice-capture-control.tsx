@@ -68,6 +68,21 @@ export function VoiceCaptureControl({
     setSupportChecked(true);
   }, []);
 
+  const convertRecordingToPcm = useCallback(async (blob: Blob): Promise<Blob> => {
+    const arrayBuffer = await blob.arrayBuffer();
+    const audioContext = new AudioContext();
+    try {
+      const decoded = await audioContext.decodeAudioData(arrayBuffer.slice(0));
+      const resampled = await resampleAudioBuffer(decoded, TARGET_SAMPLE_RATE);
+      const pcmBuffer = encodePcm(resampled);
+      return new Blob([pcmBuffer], { type: "application/octet-stream" });
+    } finally {
+      audioContext.close().catch(() => {
+        /* ignore */
+      });
+    }
+  }, []);
+
   const handleStart = useCallback(async () => {
     if (!isSupported || disabled || status === "recording") return;
 
@@ -176,7 +191,7 @@ export function VoiceCaptureControl({
       cleanupStreams();
       setStatus("error");
     }
-  }, [cleanupStreams, disabled, isSupported, language, onTranscript, status]);
+  }, [cleanupStreams, convertRecordingToPcm, disabled, isSupported, language, onTranscript, status]);
 
   const handleStop = useCallback(() => {
     if (!mediaRecorderRef.current) return;
@@ -191,21 +206,6 @@ export function VoiceCaptureControl({
       cleanupStreams();
     }
   }, [cleanupStreams, status]);
-
-  const convertRecordingToPcm = useCallback(async (blob: Blob): Promise<Blob> => {
-    const arrayBuffer = await blob.arrayBuffer();
-    const audioContext = new AudioContext();
-    try {
-      const decoded = await audioContext.decodeAudioData(arrayBuffer.slice(0));
-      const resampled = await resampleAudioBuffer(decoded, TARGET_SAMPLE_RATE);
-      const pcmBuffer = encodePcm(resampled);
-      return new Blob([pcmBuffer], { type: "application/octet-stream" });
-    } finally {
-      audioContext.close().catch(() => {
-        /* ignore */
-      });
-    }
-  }, []);
 
   const buttonLabel = useMemo(() => {
     switch (status) {
