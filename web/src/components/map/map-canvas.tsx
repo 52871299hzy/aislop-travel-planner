@@ -138,21 +138,49 @@ export function MapCanvas({
 
     if (!markers.length) return;
 
+    const grouped = new Map<
+      string,
+      { position: [number, number]; markers: MapMarker[] }
+    >();
+
     markers.forEach((markerData) => {
+      const [lng, lat] = markerData.position;
+      const key = `${lng.toFixed(6)}:${lat.toFixed(6)}`;
+      const existing = grouped.get(key);
+      if (existing) {
+        existing.markers.push(markerData);
+      } else {
+        grouped.set(key, { position: markerData.position, markers: [markerData] });
+      }
+    });
+
+    grouped.forEach((group) => {
       const markerOptions: AMap.MarkerOptions = {
-        position: markerData.position,
-        title: markerData.title,
+        position: group.position,
+        title: group.markers[0]?.title,
       };
 
       const marker = new amapRef.current!.Marker(markerOptions);
-      const labelContent = markerData.label ?? markerData.title;
-      if (labelContent) {
-        const safeLabel = escapeHtml(labelContent);
-        const labelHtml = `<span style="display:inline-flex;align-items:center;justify-content:center;padding:4px 10px;background:#ffffff;border:1px solid #6366f1;border-radius:999px;box-shadow:0 6px 18px rgba(79,70,229,0.16);color:#111827;font-size:12px;font-weight:600;white-space:nowrap;">${safeLabel}</span>`;
+      const labelCandidates = group.markers
+        .map((entry) => entry.label ?? entry.title)
+        .filter((value): value is string => Boolean(value));
+
+      if (labelCandidates.length > 0) {
+        const safeLines = labelCandidates.slice(0, 3).map((line) => escapeHtml(line));
+        const extraCount = Math.max(labelCandidates.length - safeLines.length, 0);
+
+        const primaryContent = safeLines.join("<br />");
+        const extraContent =
+          extraCount > 0
+            ? `<span style="display:inline-flex;align-items:center;gap:4px;margin-top:2px;padding:2px 6px;border-radius:999px;background:#eef2ff;color:#4f46e5;font-size:11px;font-weight:600;">+${extraCount} more</span>`
+            : "";
+
+        const labelHtml = `<span style="display:inline-flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 12px;background:#ffffff;border:1px solid #6366f1;border-radius:16px;box-shadow:0 6px 18px rgba(79,70,229,0.16);color:#111827;font-size:12px;font-weight:600;text-align:center;line-height:1.3;">${primaryContent}${extraContent}</span>`;
+
         marker.setLabel({
           content: labelHtml,
           direction: "top",
-          offset: new amapRef.current!.Pixel(0, -36),
+          offset: new amapRef.current!.Pixel(0, -36 - Math.max(group.markers.length - 1, 0) * 4),
         });
       }
 
