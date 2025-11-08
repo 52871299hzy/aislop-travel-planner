@@ -17,6 +17,12 @@ export function TripItineraryViewer({ itinerary }: TripItineraryViewerProps) {
     error,
     markerLookup,
   } = useItineraryMarkers(itinerary);
+  const markerById = useMemo(() => {
+    return markers.reduce<Record<string, (typeof markers)[number]>>((accumulator, marker) => {
+      accumulator[marker.id] = marker;
+      return accumulator;
+    }, {});
+  }, [markers]);
   const days = useMemo(() => itinerary?.days ?? [], [itinerary]);
   const hasPins = markers.length > 0;
 
@@ -98,6 +104,12 @@ export function TripItineraryViewer({ itinerary }: TripItineraryViewerProps) {
                       const isHighlighted = Boolean(
                         markerKey && highlightedMarkerId === markerKey
                       );
+                      const markerDetails = markerKey ? markerById[markerKey] : null;
+                      const navigateUrl = markerDetails
+                        ? buildGaodeMarkerUrl(markerDetails.position, item.title, item.location)
+                        : item.location
+                        ? buildGaodeSearchUrl(item.location)
+                        : null;
 
                       return (
                         <li
@@ -136,6 +148,16 @@ export function TripItineraryViewer({ itinerary }: TripItineraryViewerProps) {
                                 尚未定位
                               </span>
                             )}
+                            {navigateUrl ? (
+                              <a
+                                href={navigateUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center rounded-full border border-indigo-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.25em] text-indigo-500 transition hover:border-indigo-300 hover:bg-white"
+                              >
+                                打开高德地图
+                              </a>
+                            ) : null}
                           </div>
                         </li>
                       );
@@ -153,4 +175,28 @@ export function TripItineraryViewer({ itinerary }: TripItineraryViewerProps) {
       </div>
     </section>
   );
+}
+
+function buildGaodeMarkerUrl(
+  position: [number, number],
+  title?: string,
+  location?: string
+) {
+  const [lng, lat] = position;
+  const params = new URLSearchParams({
+    position: `${lng},${lat}`,
+  });
+  if (title) {
+    params.set("name", title);
+  } else if (location) {
+    params.set("name", location);
+  }
+  return `https://uri.amap.com/marker?${params.toString()}`;
+}
+
+function buildGaodeSearchUrl(location: string) {
+  const params = new URLSearchParams({
+    query: location,
+  });
+  return `https://ditu.amap.com/search?${params.toString()}`;
 }
