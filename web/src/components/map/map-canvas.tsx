@@ -119,8 +119,10 @@ export function MapCanvas({
 
   useEffect(() => {
     if (!mapRef.current || status !== "ready" || !amapRef.current) return;
-    markersRef.current.forEach((marker) => marker.setMap(null));
-    markersRef.current = [];
+    if (markersRef.current.length > 0) {
+      mapRef.current.remove(markersRef.current);
+      markersRef.current = [];
+    }
 
     if (!markers.length) return;
 
@@ -128,10 +130,13 @@ export function MapCanvas({
       const marker = new amapRef.current!.Marker({
         position: markerData.position,
         title: markerData.title,
-        map: mapRef.current!,
       });
       markersRef.current.push(marker);
     });
+
+    if (markersRef.current.length > 0) {
+      mapRef.current.add(markersRef.current);
+    }
   }, [markers, status]);
 
   return (

@@ -6,7 +6,11 @@ import type { MapMarker } from "@/components/map/map-canvas";
 import { loadGaodeSdk } from "@/lib/gaode/load-sdk";
 import type { ItineraryResponse } from "@/lib/types/itinerary";
 
-type MarkerSource = ItineraryResponse | Pick<ItineraryResponse, "days"> | null | undefined;
+type MarkerSource =
+  | (Pick<ItineraryResponse, "days"> & Partial<Pick<ItineraryResponse, "provider">>)
+  | ItineraryResponse
+  | null
+  | undefined;
 
 type MarkerStatus = "idle" | "loading" | "ready" | "error";
 
@@ -32,8 +36,11 @@ export function useItineraryMarkers(
   itinerary: MarkerSource,
   options: Options = {}
 ): { markers: MapMarker[]; status: MarkerStatus; error: string | null } {
-  const { geocode = DEFAULT_OPTIONS.geocode!, maxNewGeocodes = DEFAULT_OPTIONS.maxNewGeocodes! } =
-    options;
+  const geocodeEnabledByProvider = itinerary?.provider === "mock" ? false : true;
+  const {
+    geocode = geocodeEnabledByProvider ? DEFAULT_OPTIONS.geocode! : false,
+    maxNewGeocodes = DEFAULT_OPTIONS.maxNewGeocodes!,
+  } = options;
   const [markers, setMarkers] = useState<MapMarker[]>([]);
   const [status, setStatus] = useState<MarkerStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +58,8 @@ export function useItineraryMarkers(
         return;
       }
 
-      const explicitMarkers: MapMarker[] = [];
+  const explicitMarkers: MapMarker[] = [];
+  let markerCount = 0;
       const addressGroups = new Map<string, { address: string; titles: string[] }>();
 
       itinerary.days.forEach((day) => {
@@ -67,6 +75,7 @@ export function useItineraryMarkers(
               position: [item.coordinates[0], item.coordinates[1]],
               title: item.title,
             });
+            markerCount += 1;
             return;
           }
 
@@ -78,7 +87,9 @@ export function useItineraryMarkers(
           const key = normalizeAddress(rawAddress);
           const existing = addressGroups.get(key);
           if (existing) {
-            existing.titles.push(item.title);
+            if (!existing.titles.includes(item.title)) {
+              existing.titles.push(item.title);
+            }
           } else {
             addressGroups.set(key, { address: rawAddress, titles: [item.title] });
           }
@@ -108,6 +119,7 @@ export function useItineraryMarkers(
             position: cached,
             title: value.titles.join(" / "),
           });
+          markerCount += 1;
         } else if (cached === null) {
           // Known failure; leave unresolved but do not requeue immediately.
         } else {
@@ -121,10 +133,24 @@ export function useItineraryMarkers(
       setError(null);
 
       if (unresolvedAfterCache.length === 0) {
+        if (initialMarkers.length === 0) {
+          setError("行程缺少可定位的坐标或地址。您可以尝试在提示中要求提供具体地点。");
+        }
         return;
       }
 
-      const addressesToFetch = unresolvedAfterCache.slice(0, Math.max(1, maxNewGeocodes));
+      if (maxNewGeocodes <= 0) {
+        if (markerCount === 0) {
+          setStatus("ready");
+          setError("行程缺少可定位的坐标或地址。您可以尝试在提示中要求提供具体地点。");
+        } else {
+          setStatus("ready");
+          setError(null);
+        }
+        return;
+      }
+
+      const addressesToFetch = unresolvedAfterCache.slice(0, Math.min(maxNewGeocodes, unresolvedAfterCache.length));
       let limitExceeded = false;
 
       try {
@@ -166,6 +192,7 @@ export function useItineraryMarkers(
           geocodeCache.set(key, result);
           if (result) {
             fetchedMarkers.push({ position: result, title: value.titles.join(" / ") });
+            markerCount += 1;
           }
 
           if (!cancelled && index < addressesToFetch.length - 1) {
@@ -181,7 +208,10 @@ export function useItineraryMarkers(
         setMarkers(combinedMarkers);
 
         const unresolvedCount = addressGroups.size - (cacheHits.length + fetchedMarkers.length);
-        if (limitExceeded) {
+        if (markerCount === 0) {
+          setStatus("ready");
+          setError("行程缺少可定位的坐标或地址。您可以尝试在提示中要求提供具体地点。");
+        } else if (limitExceeded) {
           setStatus("error");
           setError("高德地理编码请求过于频繁，请稍后重试。");
         } else if (unresolvedCount > 0) {

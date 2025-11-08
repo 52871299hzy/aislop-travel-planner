@@ -730,53 +730,14 @@ function PlannerHistoryPanel({
           <div className="space-y-4">
             <ul className="grid gap-4 sm:grid-cols-2">
               {entries.map((trip) => {
-                const createdAt = new Date(trip.created_at).toLocaleString();
-                const dayCount = trip.itinerary?.days?.length ?? 0;
                 const isDeleting = deletingId === trip.id;
                 return (
-                  <li
+                  <HistoryTripCard
                     key={trip.id}
-                    className="rounded-3xl border border-indigo-100 bg-white/80 p-5 shadow-sm shadow-indigo-100/50"
-                  >
-                    <p className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-300">
-                      {createdAt}
-                    </p>
-                    <h4 className="mt-2 text-base font-semibold text-slate-900">{trip.title}</h4>
-                    <p className="mt-1 text-sm text-slate-500">
-                      {dayCount} day{dayCount === 1 ? "" : "s"} • Provider: {trip.provider ?? "unknown"}
-                    </p>
-                    <p className="mt-2 text-xs text-slate-400">
-                      Saved automatically after drafting.
-                    </p>
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                          href={`/app/trips/${trip.id}`}
-                          className="inline-flex items-center rounded-full border border-indigo-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300 hover:bg-white"
-                        >
-                          Open itinerary
-                        </Link>
-                        <a
-                          href={`/api/trips/${trip.id}`}
-                          className="inline-flex items-center rounded-full border border-indigo-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-indigo-400 transition hover:border-indigo-300 hover:bg-white"
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          View raw JSON
-                        </a>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void onDelete(trip.id);
-                        }}
-                        disabled={isDeleting}
-                        className="inline-flex items-center rounded-full border border-rose-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-rose-500 transition hover:border-rose-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {isDeleting ? "Deleting..." : "Delete"}
-                      </button>
-                    </div>
-                  </li>
+                    trip={trip}
+                    isDeleting={isDeleting}
+                    onDelete={onDelete}
+                  />
                 );
               })}
             </ul>
@@ -800,5 +761,86 @@ function PlannerHistoryPanel({
         )}
       </div>
     </div>
+  );
+}
+
+type HistoryTripCardProps = {
+  trip: PlannerHistoryEntry;
+  isDeleting: boolean;
+  onDelete: (entryId: string) => Promise<void>;
+};
+
+function HistoryTripCard({ trip, isDeleting, onDelete }: HistoryTripCardProps) {
+  const createdAt = new Date(trip.created_at).toLocaleString();
+  const dayCount = trip.itinerary?.days?.length ?? 0;
+  const itinerarySource = useMemo(() => {
+    if (!trip.itinerary) return null;
+    return {
+      ...trip.itinerary,
+      provider: trip.provider ?? undefined,
+    };
+  }, [trip.itinerary, trip.provider]);
+
+  const { markers, status, error } = useItineraryMarkers(itinerarySource, {
+    geocode: Boolean(itinerarySource),
+    maxNewGeocodes: 0,
+  });
+
+  const hasItinerary = dayCount > 0;
+
+  return (
+    <li className="rounded-3xl border border-indigo-100 bg-white/80 p-5 shadow-sm shadow-indigo-100/50">
+      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-300">
+        {createdAt}
+      </p>
+      <h4 className="mt-2 text-base font-semibold text-slate-900">{trip.title}</h4>
+      <p className="mt-1 text-sm text-slate-500">
+        {dayCount} day{dayCount === 1 ? "" : "s"} • Provider: {trip.provider ?? "unknown"}
+      </p>
+      <p className="mt-2 text-xs text-slate-400">Saved automatically after drafting.</p>
+      {hasItinerary ? (
+        <div className="mt-4 space-y-2 rounded-2xl border border-indigo-100 bg-white/70 p-3">
+          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.3em] text-indigo-400">
+            <span>Map preview</span>
+            {status === "loading" ? <span className="text-indigo-300">定位中…</span> : null}
+            {status === "error" && !error ? <span className="text-rose-400">图钉不可用</span> : null}
+          </div>
+          <MapCanvas className="h-48 w-full" markers={markers} />
+          {error ? (
+            <p className="text-[11px] text-rose-400">{error}</p>
+          ) : markers.length === 0 ? (
+            <p className="text-[11px] text-indigo-300">No cached pins yet for this trip.</p>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/app/trips/${trip.id}`}
+            className="inline-flex items-center rounded-full border border-indigo-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300 hover:bg-white"
+          >
+            Open itinerary
+          </Link>
+          <a
+            href={`/api/trips/${trip.id}`}
+            className="inline-flex items-center rounded-full border border-indigo-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-indigo-400 transition hover:border-indigo-300 hover:bg-white"
+            target="_blank"
+            rel="noreferrer"
+          >
+            View raw JSON
+          </a>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            void onDelete(trip.id);
+          }}
+          disabled={isDeleting}
+          className="inline-flex items-center rounded-full border border-rose-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-rose-500 transition hover:border-rose-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isDeleting ? "Deleting..." : "Delete"}
+        </button>
+      </div>
+    </li>
   );
 }

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { createSupabaseRscClient } from "@/lib/supabase/rsc-client";
 import type { ItineraryResponse, PlannerLanguage } from "@/lib/types/itinerary";
+import { TripMapSection } from "./trip-map-section";
 
 export const dynamic = "force-dynamic";
 
@@ -72,6 +73,7 @@ export default async function TripDetailPage({
   const days: ItineraryResponse["days"] = itinerary?.days ?? [];
   const summary = itinerary?.travelerSummary ?? "This itinerary does not include a summary.";
   const provider = trip.provider ?? itinerary?.provider ?? "Unknown provider";
+  const itineraryForMap = itinerary ? { ...itinerary, provider } : null;
   const budget = itinerary?.budget ?? trip.budget ?? null;
   const budgetEstimate = budget?.totalEstimate ?? FALLBACK_BUDGET_AMOUNT;
   const budgetCurrency = budget?.currency ?? FALLBACK_BUDGET_CURRENCY;
@@ -148,6 +150,8 @@ export default async function TripDetailPage({
           </div>
         ) : null}
       </section>
+
+      {itineraryForMap ? <TripMapSection itinerary={itineraryForMap} /> : null}
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold text-white">Day-by-day itinerary</h2>
