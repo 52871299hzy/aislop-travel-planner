@@ -17,14 +17,11 @@ type MarkerStatus = "idle" | "loading" | "ready" | "error";
 type Options = {
   geocode?: boolean;
   maxNewGeocodes?: number;
-};
-
-const DEFAULT_OPTIONS: Options = {
-  geocode: true,
-  maxNewGeocodes: 8,
+  useProvidedCoordinates?: boolean;
 };
 
 const GEOCODE_DELAY_MS = 320;
+const MIN_GEO_REQUESTS = 12;
 
 const geocodeCache = new Map<string, [number, number] | null>();
 
@@ -32,15 +29,67 @@ function normalizeAddress(address: string) {
   return address.trim().toLowerCase();
 }
 
+function formatItemLabel(dayNumber: number | undefined, itemTitle?: string, itemTime?: string) {
+  const segments: string[] = [];
+  if (typeof dayNumber === "number" && Number.isFinite(dayNumber)) {
+    segments.push(`Day ${dayNumber}`);
+  }
+  if (itemTime) {
+    segments.push(itemTime);
+  }
+  if (itemTitle) {
+    segments.push(itemTitle);
+  }
+  return segments.join(" · ");
+}
+
+function summarizeLabels(labels: string[]) {
+  const deduped = Array.from(new Set(labels.filter(Boolean)));
+  if (deduped.length <= 2) {
+    return deduped.join(" / ");
+  }
+  return `${deduped.slice(0, 2).join(" / ")} / ...`;
+}
+
 export function useItineraryMarkers(
   itinerary: MarkerSource,
   options: Options = {}
 ): { markers: MapMarker[]; status: MarkerStatus; error: string | null } {
-  const geocodeEnabledByProvider = itinerary?.provider === "mock" ? false : true;
+  const providerAllowsGeocode = itinerary?.provider !== "mock";
+  const itineraryDays =
+    itinerary && Array.isArray(itinerary.days)
+      ? (itinerary.days as ItineraryResponse["days"])
+      : [];
+  const totalItemCount = itineraryDays.reduce((sum, day) => {
+    const itemCount = Array.isArray(day.items) ? day.items.length : 0;
+    return sum + itemCount;
+  }, 0);
+
   const {
-    geocode = geocodeEnabledByProvider ? DEFAULT_OPTIONS.geocode! : false,
-    maxNewGeocodes = DEFAULT_OPTIONS.maxNewGeocodes!,
+    geocode: geocodeOption,
+    maxNewGeocodes: maxNewGeocodesOption,
+    useProvidedCoordinates: useProvidedCoordinatesOption,
   } = options;
+
+  const geocode =
+    typeof geocodeOption === "boolean"
+      ? geocodeOption
+      : providerAllowsGeocode;
+
+  const defaultGeocodeBudget =
+    totalItemCount > 0 ? Math.max(MIN_GEO_REQUESTS, totalItemCount) : MIN_GEO_REQUESTS;
+
+  const maxNewGeocodes =
+    typeof maxNewGeocodesOption === "number"
+      ? maxNewGeocodesOption
+      : geocode
+      ? defaultGeocodeBudget
+      : 0;
+
+  const useProvidedCoordinates =
+    typeof useProvidedCoordinatesOption === "boolean"
+      ? useProvidedCoordinatesOption
+      : !geocode;
   const [markers, setMarkers] = useState<MapMarker[]>([]);
   const [status, setStatus] = useState<MarkerStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -58,15 +107,19 @@ export function useItineraryMarkers(
         return;
       }
 
-  const explicitMarkers: MapMarker[] = [];
-  let markerCount = 0;
-      const addressGroups = new Map<string, { address: string; titles: string[] }>();
+      const explicitMarkers: MapMarker[] = [];
+      let markerCount = 0;
+      const addressGroups = new Map<
+        string,
+        { address: string; titles: string[]; labels: string[] }
+      >();
 
       itinerary.days.forEach((day) => {
         day.items?.forEach((item) => {
           if (!item) return;
 
           if (
+            useProvidedCoordinates &&
             Array.isArray(item.coordinates) &&
             item.coordinates.length === 2 &&
             item.coordinates.every((value) => typeof value === "number" && Number.isFinite(value))
@@ -74,6 +127,7 @@ export function useItineraryMarkers(
             explicitMarkers.push({
               position: [item.coordinates[0], item.coordinates[1]],
               title: item.title,
+              label: formatItemLabel(day.day, item.title, item.time),
             });
             markerCount += 1;
             return;
@@ -85,13 +139,21 @@ export function useItineraryMarkers(
           if (!rawAddress) return;
 
           const key = normalizeAddress(rawAddress);
+          const label = formatItemLabel(day.day, item.title, item.time);
           const existing = addressGroups.get(key);
           if (existing) {
             if (!existing.titles.includes(item.title)) {
               existing.titles.push(item.title);
             }
+            if (label && !existing.labels.includes(label)) {
+              existing.labels.push(label);
+            }
           } else {
-            addressGroups.set(key, { address: rawAddress, titles: [item.title] });
+            addressGroups.set(key, {
+              address: rawAddress,
+              titles: [item.title],
+              labels: label ? [label] : [],
+            });
           }
         });
       });
@@ -110,7 +172,10 @@ export function useItineraryMarkers(
 
       const pendingAddresses = Array.from(addressGroups.entries());
       const cacheHits: MapMarker[] = [];
-      const unresolvedAfterCache: Array<[string, { address: string; titles: string[] }]> = [];
+      const unresolvedAfterCache: Array<[
+        string,
+        { address: string; titles: string[]; labels: string[] }
+      ]> = [];
 
       pendingAddresses.forEach(([key, value]) => {
         const cached = geocodeCache.get(key);
@@ -118,6 +183,7 @@ export function useItineraryMarkers(
           cacheHits.push({
             position: cached,
             title: value.titles.join(" / "),
+            label: summarizeLabels(value.labels.length > 0 ? value.labels : value.titles),
           });
           markerCount += 1;
         } else if (cached === null) {
@@ -150,7 +216,10 @@ export function useItineraryMarkers(
         return;
       }
 
-      const addressesToFetch = unresolvedAfterCache.slice(0, Math.min(maxNewGeocodes, unresolvedAfterCache.length));
+      const addressesToFetch = unresolvedAfterCache.slice(
+        0,
+        Math.min(maxNewGeocodes, unresolvedAfterCache.length)
+      );
       let limitExceeded = false;
 
       try {
@@ -191,7 +260,11 @@ export function useItineraryMarkers(
 
           geocodeCache.set(key, result);
           if (result) {
-            fetchedMarkers.push({ position: result, title: value.titles.join(" / ") });
+            fetchedMarkers.push({
+              position: result,
+              title: value.titles.join(" / "),
+              label: summarizeLabels(value.labels.length > 0 ? value.labels : value.titles),
+            });
             markerCount += 1;
           }
 
@@ -235,7 +308,7 @@ export function useItineraryMarkers(
     return () => {
       cancelled = true;
     };
-  }, [geocode, itinerary, maxNewGeocodes]);
+  }, [geocode, itinerary, maxNewGeocodes, useProvidedCoordinates]);
 
   return { markers, status, error };
 }

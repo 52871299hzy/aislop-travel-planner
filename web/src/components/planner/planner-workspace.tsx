@@ -530,7 +530,7 @@ function PlannerResults({
             <p className="text-xs text-rose-400">{geocodeError}</p>
           ) : mapMarkers.length === 0 ? (
             <p className="text-xs text-indigo-300">
-              Pins will appear when itinerary items include coordinate data.
+              Pins will appear when itinerary items include precise, geocodable addresses.
             </p>
           ) : null}
         </section>

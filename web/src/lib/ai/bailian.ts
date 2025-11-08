@@ -15,6 +15,7 @@ type ItineraryItem = {
   location?: string;
   costEstimate?: number;
   bookingNotes?: string;
+  coordinates?: [number, number];
 };
 
 type ItineraryDay = {
@@ -276,6 +277,104 @@ function coerceItemsCollection(record: Record<string, unknown>): unknown[] {
   return [];
 }
 
+function coerceCoordinatePair(value: unknown): [number, number] | undefined {
+  if (!value) return undefined;
+
+  if (Array.isArray(value) && value.length >= 2) {
+    const lon = coerceNumber(value[0]);
+    const lat = coerceNumber(value[1]);
+    if (typeof lon === "number" && typeof lat === "number") {
+      if (Math.abs(lon) <= 90 && Math.abs(lat) > 90) {
+        return [lat, lon];
+      }
+      if (Math.abs(lat) <= 90 && Math.abs(lon) > 90) {
+        return [lon, lat];
+      }
+      if (Math.abs(lon) <= 90 && Math.abs(lat) <= 90) {
+        return [lat, lon];
+      }
+      return [lon, lat];
+    }
+  }
+
+  if (isRecord(value)) {
+    const nestedKeys = [
+      "coordinates",
+      "coords",
+      "coord",
+      "position",
+      "point",
+      "center",
+      "geo",
+      "value",
+    ];
+    for (const key of nestedKeys) {
+      if (key in value) {
+        const match = coerceCoordinatePair(value[key]);
+        if (match) {
+          return match;
+        }
+      }
+    }
+
+    const lon =
+      coerceNumber(
+        value.longitude ?? value.lng ?? value.lon ?? value.long ?? value.x
+      );
+    const lat =
+      coerceNumber(
+        value.latitude ?? value.lat ?? value.lati ?? value.y
+      );
+    if (typeof lon === "number" && typeof lat === "number") {
+      return [lon, lat];
+    }
+  }
+
+  return undefined;
+}
+
+function extractCoordinatesFromItem(record: Record<string, unknown>): [number, number] | undefined {
+  const direct = coerceCoordinatePair(
+    record.coordinates ??
+      record.coords ??
+      record.coord ??
+      record.position ??
+      record.point ??
+      record.center ??
+      record.geo ??
+      record.latLng ??
+      record.lngLat
+  );
+  if (direct) {
+    return direct;
+  }
+
+  const lon =
+    coerceNumber(record.longitude ?? record.lng ?? record.lon ?? record.long ?? record.x);
+  const lat =
+    coerceNumber(record.latitude ?? record.lat ?? record.lati ?? record.y);
+  if (typeof lon === "number" && typeof lat === "number") {
+    return [lon, lat];
+  }
+
+  const locationValue =
+    record.location ?? record.place ?? record.address ?? record.venue;
+  if (locationValue) {
+    const fromLocation = coerceCoordinatePair(locationValue);
+    if (fromLocation) {
+      return fromLocation;
+    }
+    if (isRecord(locationValue)) {
+      const nested = extractCoordinatesFromItem(locationValue);
+      if (nested) {
+        return nested;
+      }
+    }
+  }
+
+  return undefined;
+}
+
 function extractBudgetRecord(data: Record<string, unknown>): Record<string, unknown> {
   const candidates = [
     data.budget,
@@ -414,6 +513,7 @@ Budget: ${amount} ${currency} total.
 Interests: ${interests || "general sightseeing"}.
 Preferred pace: ${pace}.
 ${specialNotesLine}
+Each itinerary item must include a precise \`location\` string with street-level address (city, district, street, and number) so it can be geocoded in Gaode Maps. Do not guess or include latitude/longitude coordinates—provide textual addresses only.
 Respond strictly in ${languagePref} JSON with the following structure:
 {
   "title": string,
@@ -529,14 +629,22 @@ function normalizeItinerary(
           itemRecord.budget
       );
       const itemNotes = coerceString(itemRecord, ["bookingNotes", "notes", "remarks"]);
-      itemsAcc.push({
+      const itemCoordinates = extractCoordinatesFromItem(itemRecord);
+
+      const normalizedItem: ItineraryItem = {
         time: itemTime,
         title: itemTitle,
         description: itemDescription,
         location: itemLocation,
         costEstimate: itemCost,
         bookingNotes: itemNotes,
-      });
+      };
+
+      if (itemCoordinates) {
+        normalizedItem.coordinates = itemCoordinates;
+      }
+
+      itemsAcc.push(normalizedItem);
       return itemsAcc;
     }, []);
 

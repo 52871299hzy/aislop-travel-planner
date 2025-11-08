@@ -7,6 +7,7 @@ import { loadGaodeSdk } from "@/lib/gaode/load-sdk";
 type MapMarker = {
   position: [number, number];
   title?: string;
+  label?: string;
 };
 
 type MapCanvasProps = {
@@ -28,6 +29,17 @@ function isWebglSupported() {
   } catch {
     return false;
   }
+}
+
+function escapeHtml(value: string) {
+  const replacements: Record<string, string> = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  };
+  return value.replace(/[&<>"']/g, (character) => replacements[character] ?? character);
 }
 
 export function MapCanvas({
@@ -127,10 +139,23 @@ export function MapCanvas({
     if (!markers.length) return;
 
     markers.forEach((markerData) => {
-      const marker = new amapRef.current!.Marker({
+      const markerOptions: AMap.MarkerOptions = {
         position: markerData.position,
         title: markerData.title,
-      });
+      };
+
+      const marker = new amapRef.current!.Marker(markerOptions);
+      const labelContent = markerData.label ?? markerData.title;
+      if (labelContent) {
+        const safeLabel = escapeHtml(labelContent);
+        const labelHtml = `<span style="display:inline-flex;align-items:center;justify-content:center;padding:4px 10px;background:#ffffff;border:1px solid #6366f1;border-radius:999px;box-shadow:0 6px 18px rgba(79,70,229,0.16);color:#111827;font-size:12px;font-weight:600;white-space:nowrap;">${safeLabel}</span>`;
+        marker.setLabel({
+          content: labelHtml,
+          direction: "top",
+          offset: new amapRef.current!.Pixel(0, -36),
+        });
+      }
+
       markersRef.current.push(marker);
     });
 
