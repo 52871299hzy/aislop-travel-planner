@@ -23,6 +23,11 @@ export type ItineraryDay = {
 export type ItineraryBudget = {
   currency?: string;
   totalEstimate?: number;
+  lodging?: number;
+  dining?: number;
+  transport?: number;
+  activities?: number;
+  miscellaneous?: number;
 };
 
 export type ItineraryResponse = {

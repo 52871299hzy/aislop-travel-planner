@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createSupabaseRscClient } from "@/lib/supabase/rsc-client";
 import type { ItineraryResponse, PlannerLanguage } from "@/lib/types/itinerary";
 import { TripItineraryViewer } from "./trip-map-section";
+import { TripBudgetPanel } from "./trip-budget-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,24 @@ type TripRow = {
   itinerary: ItineraryResponse | null;
   provider: string | null;
   raw_payload: unknown;
+  created_at: string;
+};
+
+type TripBudgetRow = {
+  id: string;
+  category: string;
+  planned_amount: number | null;
+  currency: string | null;
+};
+
+type TripExpenseRow = {
+  id: string;
+  amount: number;
+  currency: string | null;
+  category: string | null;
+  description: string | null;
+  source: string | null;
+  incurred_at: string | null;
   created_at: string;
 };
 
@@ -75,7 +94,7 @@ export default async function TripDetailPage({
   const itineraryForViewer = itinerary ? { ...itinerary, provider } : null;
   const budget = itinerary?.budget ?? trip.budget ?? null;
   const budgetEstimate = budget?.totalEstimate ?? FALLBACK_BUDGET_AMOUNT;
-  const budgetCurrency = budget?.currency ?? FALLBACK_BUDGET_CURRENCY;
+  const budgetCurrency = (budget?.currency ?? FALLBACK_BUDGET_CURRENCY).toUpperCase();
   const createdAt = formatDateTime(trip.created_at);
   const languageLabel = trip.language
     ? LANGUAGE_DISPLAY[trip.language as PlannerLanguage] ?? trip.language
@@ -84,6 +103,31 @@ export default async function TripDetailPage({
   const prompt = trip.prompt?.trim();
   const itineraryTitle = itinerary?.title ?? trip.title;
   const sourceLabel = trip.source ? trip.source.replace(/_/g, " ") : "prompt";
+  const plannerLanguage: PlannerLanguage = trip.language === "en" ? "en" : "zh";
+
+  const { data: budgetRows, error: budgetError } = await supabase
+    .from("trip_budgets")
+    .select("id, category, planned_amount, currency")
+    .eq("trip_id", id)
+    .order("category", { ascending: true });
+
+  if (budgetError) {
+    console.error("Failed to load planned budgets", budgetError);
+  }
+
+  const { data: expenseRows, error: expensesError } = await supabase
+    .from("trip_expenses")
+    .select("id, amount, currency, category, description, source, incurred_at, created_at")
+    .eq("trip_id", id)
+    .order("incurred_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false });
+
+  if (expensesError) {
+    console.error("Failed to load trip expenses", expensesError);
+  }
+
+  const plannedBudgets = (budgetRows ?? []) as TripBudgetRow[];
+  const expenses = (expenseRows ?? []) as TripExpenseRow[];
 
   return (
     <div className="space-y-10">
@@ -157,6 +201,14 @@ export default async function TripDetailPage({
           This itinerary does not include map details yet.
         </section>
       )}
+
+      <TripBudgetPanel
+        tripId={trip.id}
+        budgets={plannedBudgets}
+        expenses={expenses}
+        defaultCurrency={budgetCurrency}
+        language={plannerLanguage}
+      />
 
       {rawJson ? (
         <section className="space-y-2">
