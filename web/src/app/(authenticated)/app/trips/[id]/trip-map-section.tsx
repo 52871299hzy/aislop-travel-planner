@@ -45,10 +45,10 @@ export function TripItineraryViewer({ itinerary }: TripItineraryViewerProps) {
       <div className="rounded-3xl border border-indigo-100 bg-white/90 p-6 shadow-lg shadow-indigo-100/50">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">
-            Itinerary map overview
+            行程地图总览
           </h2>
           <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-indigo-400">
-            <span className="rounded-full bg-indigo-200/50 px-3 py-0.5 text-indigo-500">Gaode maps</span>
+            <span className="rounded-full bg-indigo-200/50 px-3 py-0.5 text-indigo-500">高德地图</span>
             {status === "loading" ? <span className="text-indigo-300">定位中…</span> : null}
             {status === "error" && !error ? <span className="text-rose-400">图钉不可用</span> : null}
           </div>
@@ -62,7 +62,7 @@ export function TripItineraryViewer({ itinerary }: TripItineraryViewerProps) {
           <p className="mt-3 text-xs text-rose-500">{error}</p>
         ) : !hasPins ? (
           <p className="mt-3 text-xs text-indigo-300">
-            Pins will appear when the itinerary includes precise, geocodable addresses.
+            当行程包含可定位的详细地址时，图钉会自动显示。
           </p>
         ) : null}
       </div>
@@ -82,10 +82,10 @@ export function TripItineraryViewer({ itinerary }: TripItineraryViewerProps) {
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">
-                    Day {displayDayNumber} · {day.theme}
+                    第 {displayDayNumber} 天 · {day.theme}
                   </p>
                   <span className="rounded-full bg-indigo-100 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-indigo-400">
-                    {day.items?.length ?? 0} stops
+                    {day.items?.length ?? 0} 个地点
                   </span>
                 </div>
                 <p className="mt-3 text-sm text-slate-600">{day.summary}</p>
@@ -115,7 +115,7 @@ export function TripItineraryViewer({ itinerary }: TripItineraryViewerProps) {
                           }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] uppercase tracking-[0.25em] text-indigo-300">
-                            <span>{item.time ?? "Anytime"}</span>
+                            <span>{item.time ?? "任意时间"}</span>
                             {item.location ? <span>{item.location}</span> : null}
                           </div>
                           <p className="mt-2 text-sm font-semibold text-indigo-700">
@@ -163,7 +163,7 @@ export function TripItineraryViewer({ itinerary }: TripItineraryViewerProps) {
           })
         ) : (
           <div className="rounded-3xl border border-dashed border-indigo-200 bg-white/70 p-6 text-sm text-indigo-300">
-            This itinerary does not include day-level details yet.
+            该行程暂无每日详情。
           </div>
         )}
       </div>

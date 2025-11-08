@@ -40,12 +40,12 @@ type ExpenseFormState = {
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
-  total: "Total",
-  lodging: "Lodging",
-  dining: "Dining",
-  transport: "Transport",
-  activities: "Activities",
-  miscellaneous: "Miscellaneous",
+  total: "总计",
+  lodging: "住宿",
+  dining: "餐饮",
+  transport: "交通",
+  activities: "活动",
+  miscellaneous: "杂项",
 };
 
 const CATEGORY_HINTS: Array<{ keywords: RegExp; category: string }> = [
@@ -227,46 +227,46 @@ export function TripBudgetPanel({
   return (
     <section className="space-y-6">
       <header className="flex flex-col gap-2">
-        <h2 className="text-xl font-semibold text-white">Budget overview</h2>
+        <h2 className="text-xl font-semibold text-white">预算总览</h2>
         <p className="text-sm text-indigo-200">
-          Compare planned allocations with actual spending, add expenses manually or capture them by voice.
+          对比计划预算与实际开销，可手动录入或使用语音快捷记账。
         </p>
       </header>
 
       <div className="grid gap-4 md:grid-cols-3">
         <BudgetSummaryCard
-          title="Planned budget"
+          title="计划预算"
           amount={typeof totalPlanned === "number" ? totalPlanned : null}
           currency={plannedByCategory.total?.currency ?? currency}
-          badge="Plan"
+          badge="计划"
         />
-        <BudgetSummaryCard title="Actual spend" amount={totalActual} currency={currency} badge="Actual" tone="actual" />
+        <BudgetSummaryCard title="实际花费" amount={totalActual} currency={currency} badge="实付" tone="actual" />
         <BudgetSummaryCard
-          title="Variance"
+          title="预算差额"
           amount={typeof totalPlanned === "number" ? totalPlanned - totalActual : null}
           currency={currency}
-          badge="Remaining"
+          badge="剩余"
           tone={totalPlanned != null && totalActual > totalPlanned ? "over" : "under"}
         />
       </div>
 
       <div className="rounded-3xl border border-indigo-100/40 bg-white/90 p-6 shadow-sm shadow-indigo-100/40">
-        <h3 className="text-sm font-semibold uppercase tracking-[0.3em] text-indigo-400">Category breakdown</h3>
+        <h3 className="text-sm font-semibold uppercase tracking-[0.3em] text-indigo-400">类别明细</h3>
         <div className="mt-4 overflow-x-auto">
           <table className="min-w-full divide-y divide-indigo-100 text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-[0.25em] text-indigo-300">
-                <th className="py-2">Category</th>
-                <th className="py-2">Planned</th>
-                <th className="py-2">Actual</th>
-                <th className="py-2">Variance</th>
+                <th className="py-2">类别</th>
+                <th className="py-2">计划</th>
+                <th className="py-2">实付</th>
+                <th className="py-2">差额</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-indigo-50">
               {combinedCategories.length === 0 ? (
                 <tr>
                   <td className="py-4 text-sm text-indigo-300" colSpan={4}>
-                    No budget details yet. Generate an itinerary or add expenses to see insights.
+                    暂无预算数据，生成行程或记录开销后即可查看分析。
                   </td>
                 </tr>
               ) : (
@@ -298,10 +298,10 @@ export function TripBudgetPanel({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,340px)_1fr]">
         <div className="space-y-4 rounded-3xl border border-indigo-100/40 bg-white/90 p-6 shadow-sm shadow-indigo-100/40">
-          <h3 className="text-sm font-semibold uppercase tracking-[0.3em] text-indigo-400">Log an expense</h3>
+          <h3 className="text-sm font-semibold uppercase tracking-[0.3em] text-indigo-400">记录开销</h3>
           <div className="grid gap-3 text-sm text-slate-700">
             <label className="grid gap-1">
-              <span className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">Amount</span>
+              <span className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">金额</span>
               <input
                 type="number"
                 min="0"
@@ -314,23 +314,23 @@ export function TripBudgetPanel({
             </label>
 
             <label className="grid gap-1">
-              <span className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">Category</span>
+              <span className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">类别</span>
               <select
                 value={form.category}
                 onChange={(event) => handleInputChange("category", event.target.value)}
                 className="rounded-2xl border border-indigo-100 px-4 py-2 focus:border-indigo-300 focus:outline-none"
               >
                 <option value="">选择类别</option>
-                <option value="lodging">Lodging</option>
-                <option value="dining">Dining</option>
-                <option value="transport">Transport</option>
-                <option value="activities">Activities</option>
-                <option value="miscellaneous">Miscellaneous</option>
+                <option value="lodging">住宿</option>
+                <option value="dining">餐饮</option>
+                <option value="transport">交通</option>
+                <option value="activities">活动</option>
+                <option value="miscellaneous">杂项</option>
               </select>
             </label>
 
             <label className="grid gap-1">
-              <span className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">Date &amp; time</span>
+              <span className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">发生时间</span>
               <input
                 type="datetime-local"
                 value={form.incurredAt}
@@ -340,7 +340,7 @@ export function TripBudgetPanel({
             </label>
 
             <label className="grid gap-1">
-              <span className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">Notes</span>
+              <span className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">备注</span>
               <textarea
                 rows={3}
                 value={form.description}
@@ -365,15 +365,15 @@ export function TripBudgetPanel({
               disabled={isSubmitting}
               className="inline-flex items-center justify-center rounded-2xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? "Saving..." : "Save expense"}
+              {isSubmitting ? "保存中..." : "保存开销"}
             </button>
           </div>
         </div>
 
         <div className="rounded-3xl border border-indigo-100/40 bg-white/90 p-6 shadow-sm shadow-indigo-100/40">
-          <h3 className="text-sm font-semibold uppercase tracking-[0.3em] text-indigo-400">Recent expenses</h3>
+          <h3 className="text-sm font-semibold uppercase tracking-[0.3em] text-indigo-400">最近开销</h3>
           {expensesState.length === 0 ? (
-            <p className="mt-4 text-sm text-indigo-300">No expenses logged yet.</p>
+            <p className="mt-4 text-sm text-indigo-300">暂未记录任何开销。</p>
           ) : (
             <ul className="mt-4 space-y-3">
               {expensesState.map((expense) => (

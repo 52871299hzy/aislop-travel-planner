@@ -69,14 +69,14 @@ export function TripIntakeDemo() {
           throw new Error(
             (payload as { error?: string; message?: string })?.error ||
               (payload as { error?: string; message?: string })?.message ||
-              "Failed to generate itinerary"
+              "生成行程失败"
           );
         }
 
         setItinerary(itineraryPayload);
       } catch (exception) {
         const message =
-          exception instanceof Error ? exception.message : "Unexpected itinerary error";
+          exception instanceof Error ? exception.message : "行程生成出现异常";
         setError(message);
       }
     });
@@ -97,20 +97,20 @@ export function TripIntakeDemo() {
       <header className="flex flex-col gap-1 border-b border-indigo-100/60 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="text-lg font-semibold text-slate-900">
-            Voice or text → instant itinerary
+            语音或文本一键生成行程
           </h3>
           <p className="text-xs text-slate-500">
-            Paste a natural-language request. We infer details and call Aliyun Bailian (or fall back to smart templates).
+            输入自然语言需求，我们会推断细节并调用阿里云百炼（或智能模板）生成行程。
           </p>
         </div>
         <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-600">
-          {isPending ? "Generating..." : itinerary ? `Powered by ${itinerary.provider}` : "Live demo"}
+          {isPending ? "生成中..." : itinerary ? `引擎：${itinerary.provider}` : "实时演示"}
         </span>
       </header>
 
       <form onSubmit={handleSubmit} className="mt-6 grid gap-4">
         <label className="grid gap-2 text-left text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500">
-          自然语言请求 / Prompt
+          自然语言需求
           <textarea
             value={form.prompt}
             onChange={(event) => handleUpdate("prompt", event.target.value)}
@@ -121,7 +121,7 @@ export function TripIntakeDemo() {
           />
           <div className="flex flex-wrap items-center justify-between text-[11px] font-semibold uppercase tracking-[0.25em] text-indigo-300">
             <span>{promptLength} / 700</span>
-            <span>{form.language === "zh" ? "中文" : "English"} output</span>
+            <span>{form.language === "zh" ? "输出为中文" : "输出为英文"}</span>
           </div>
         </label>
 
@@ -149,7 +149,7 @@ export function TripIntakeDemo() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="inline-flex items-center gap-2 text-xs text-slate-500">
             <label className="flex items-center gap-2">
-              <span className="uppercase tracking-[0.3em] text-indigo-400">Language</span>
+              <span className="uppercase tracking-[0.3em] text-indigo-400">输出语言</span>
               <select
                 value={form.language}
                 onChange={(event) =>
@@ -158,7 +158,7 @@ export function TripIntakeDemo() {
                 className="rounded-2xl border border-indigo-100 px-3 py-2 text-xs font-semibold text-slate-700 focus:border-indigo-300 focus:outline-none"
               >
                 <option value="zh">中文</option>
-                <option value="en">English</option>
+                <option value="en">英文</option>
               </select>
             </label>
           </div>
@@ -168,7 +168,7 @@ export function TripIntakeDemo() {
               disabled={!canSubmit}
               className="inline-flex items-center justify-center rounded-2xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-400/30 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isPending ? "Generating itinerary..." : "Preview itinerary"}
+              {isPending ? "行程生成中..." : "预览行程"}
             </button>
             <button
               type="button"
@@ -180,7 +180,7 @@ export function TripIntakeDemo() {
               }}
               className="inline-flex items-center justify-center rounded-2xl border border-indigo-100 px-4 py-3 text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300 hover:bg-white"
             >
-              Reset sample
+              重置示例
             </button>
           </div>
         </div>
@@ -189,7 +189,7 @@ export function TripIntakeDemo() {
 
       <div className="mt-6 space-y-4">
         <h4 className="text-left text-sm font-semibold uppercase tracking-[0.3em] text-indigo-500">
-          Preview
+          行程预览
         </h4>
         {itinerary ? (
           <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 text-left shadow-inner shadow-indigo-100">
@@ -200,11 +200,11 @@ export function TripIntakeDemo() {
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="rounded-full bg-indigo-200/60 px-3 py-1 font-medium text-indigo-700">
-                  Provider: {itinerary.provider}
+                  提供方：{itinerary.provider}
                 </span>
                 {isMockProvider ? (
                   <span className="rounded-full bg-amber-200/70 px-3 py-1 font-semibold text-amber-700">
-                    Template preview
+                    模板预览
                   </span>
                 ) : null}
               </div>
@@ -214,7 +214,7 @@ export function TripIntakeDemo() {
                 <div key={day.day} className="rounded-xl bg-white/90 p-4 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">
-                      Day {day.day} · {day.theme}
+                      第 {day.day} 天 · {day.theme}
                     </p>
                   </div>
                   <p className="mt-2 text-sm text-slate-700">{day.summary}</p>
@@ -223,7 +223,7 @@ export function TripIntakeDemo() {
                       {day.items.map((item, index) => (
                         <li key={`${day.day}-${index}`} className="rounded-xl border border-indigo-100 bg-white/70 p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs uppercase tracking-[0.25em] text-indigo-300">
-                            <span>{item.time ?? "Anytime"}</span>
+                            <span>{item.time ?? "任意时间"}</span>
                             {item.location ? <span>{item.location}</span> : null}
                           </div>
                           <p className="mt-1 text-sm font-semibold text-indigo-700">{item.title}</p>
@@ -239,7 +239,7 @@ export function TripIntakeDemo() {
             </div>
             <footer className="mt-4 flex flex-wrap items-center gap-3 text-xs text-indigo-600">
               <span>
-                Budget ≈ {budgetEstimate} {budgetCurrency}
+                预算约 {budgetEstimate} {budgetCurrency}
               </span>
             </footer>
             {itinerary.raw ? (
@@ -249,7 +249,7 @@ export function TripIntakeDemo() {
                   onClick={() => setShowRaw((previous) => !previous)}
                   className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300"
                 >
-                  {showRaw ? "Hide raw JSON" : "Show raw JSON"}
+                  {showRaw ? "收起原始 JSON" : "查看原始 JSON"}
                 </button>
                 {formattedRaw ? (
                   <pre className="max-h-72 overflow-auto rounded-2xl border border-indigo-100 bg-slate-900/90 p-4 text-[11px] leading-relaxed text-indigo-50">
@@ -261,7 +261,7 @@ export function TripIntakeDemo() {
           </div>
         ) : (
           <div className="rounded-2xl border border-dashed border-white/40 bg-white/30 p-6 text-sm text-indigo-100">
-            Submit a voice-style request to preview the generated itinerary summary. We’ll surface each day here.
+            输入语音式需求即可预览生成的行程摘要，每日亮点将展示在此处。
           </div>
         )}
       </div>

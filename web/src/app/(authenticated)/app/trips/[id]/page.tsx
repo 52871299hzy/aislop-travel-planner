@@ -14,7 +14,13 @@ const FALLBACK_BUDGET_CURRENCY = "CNY";
 
 const LANGUAGE_DISPLAY: Record<PlannerLanguage, string> = {
   zh: "中文",
-  en: "English",
+  en: "英文",
+};
+
+const SOURCE_LABEL_DISPLAY: Record<string, string> = {
+  prompt: "手动输入",
+  voice: "语音创建",
+  upload: "文件导入",
 };
 
 type TripRow = {
@@ -90,8 +96,8 @@ export default async function TripDetailPage({
   const trip = data as TripRow;
 
   const itinerary = trip.itinerary;
-  const summary = itinerary?.travelerSummary ?? "This itinerary does not include a summary.";
-  const provider = trip.provider ?? itinerary?.provider ?? "Unknown provider";
+  const summary = itinerary?.travelerSummary ?? "该行程暂无概览摘要。";
+  const provider = trip.provider ?? itinerary?.provider ?? "未知提供方";
   const itineraryForViewer = itinerary ? { ...itinerary, provider } : null;
   const budget = itinerary?.budget ?? trip.budget ?? null;
   const budgetEstimate = budget?.totalEstimate ?? FALLBACK_BUDGET_AMOUNT;
@@ -99,11 +105,12 @@ export default async function TripDetailPage({
   const createdAt = formatDateTime(trip.created_at);
   const languageLabel = trip.language
     ? LANGUAGE_DISPLAY[trip.language as PlannerLanguage] ?? trip.language
-    : "Unknown";
+    : "未知";
   const rawJson = trip.raw_payload != null ? JSON.stringify(trip.raw_payload, null, 2) : null;
   const prompt = trip.prompt?.trim();
   const itineraryTitle = itinerary?.title ?? trip.title;
-  const sourceLabel = trip.source ? trip.source.replace(/_/g, " ") : "prompt";
+  const sourceKey = trip.source ?? "prompt";
+  const sourceLabel = SOURCE_LABEL_DISPLAY[sourceKey] ?? sourceKey.replace(/_/g, " ");
   const plannerLanguage: PlannerLanguage = trip.language === "en" ? "en" : "zh";
 
   const { data: budgetRows, error: budgetError } = await supabase
@@ -137,10 +144,10 @@ export default async function TripDetailPage({
           href="/app"
           className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.3em] text-indigo-300 transition hover:text-indigo-200"
         >
-          &larr; Back to planner
+          &larr; 返回行程列表
         </Link>
         <span className="text-[11px] font-semibold uppercase tracking-[0.3em] text-indigo-400">
-          Saved itinerary
+          行程详情
         </span>
       </div>
 
@@ -156,19 +163,19 @@ export default async function TripDetailPage({
           <dl className="grid gap-4 text-sm text-slate-600 sm:grid-cols-4">
             <div>
               <dt className="text-[10px] font-semibold uppercase tracking-[0.35em] text-indigo-400">
-                Created at
+                创建时间
               </dt>
               <dd>{createdAt}</dd>
             </div>
             <div>
               <dt className="text-[10px] font-semibold uppercase tracking-[0.35em] text-indigo-400">
-                Language
+                语种
               </dt>
               <dd>{languageLabel}</dd>
             </div>
             <div>
               <dt className="text-[10px] font-semibold uppercase tracking-[0.35em] text-indigo-400">
-                Estimated budget
+                预算估算
               </dt>
               <dd>
                 {budgetEstimate} {budgetCurrency}
@@ -176,9 +183,9 @@ export default async function TripDetailPage({
             </div>
             <div>
               <dt className="text-[10px] font-semibold uppercase tracking-[0.35em] text-indigo-400">
-                Source
+                来源
               </dt>
-              <dd className="capitalize">{sourceLabel}</dd>
+              <dd>{sourceLabel}</dd>
             </div>
           </dl>
         </header>
@@ -186,7 +193,7 @@ export default async function TripDetailPage({
         {prompt ? (
           <div className="mt-6 space-y-2">
             <h2 className="text-sm font-semibold uppercase tracking-[0.3em] text-indigo-400">
-              Original prompt
+              原始需求
             </h2>
             <p className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm text-slate-700">
               {prompt}
@@ -199,7 +206,7 @@ export default async function TripDetailPage({
         <TripItineraryViewer itinerary={itineraryForViewer} />
       ) : (
         <section className="rounded-3xl border border-dashed border-indigo-200 bg-white/60 p-6 text-sm text-indigo-300">
-          This itinerary does not include map details yet.
+          该行程暂无地图详情。
         </section>
       )}
 
@@ -221,7 +228,7 @@ export default async function TripDetailPage({
         <section className="space-y-2">
           <details className="rounded-3xl border border-indigo-200 bg-slate-950/60 p-4 text-slate-200">
             <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.3em] text-indigo-200">
-              Raw payload
+              原始数据
             </summary>
             <pre className="mt-4 max-h-80 overflow-auto rounded-2xl bg-slate-950/80 p-4 text-[11px] leading-relaxed text-indigo-100">
               {rawJson}

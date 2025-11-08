@@ -88,7 +88,7 @@ export function PlannerWorkspace() {
         }
 
         if (!response.ok) {
-          throw new Error("Failed to load history");
+          throw new Error("获取历史行程失败");
         }
 
         const payload = await response.json();
@@ -113,7 +113,7 @@ export function PlannerWorkspace() {
         return "success";
       } catch (exception) {
         const message =
-          exception instanceof Error ? exception.message : "Failed to load history";
+          exception instanceof Error ? exception.message : "获取历史行程失败";
         setHistoryError(message);
         return "error";
       } finally {
@@ -167,7 +167,7 @@ export function PlannerWorkspace() {
           throw new Error(
             (payload as { error?: string; message?: string })?.error ||
               (payload as { error?: string; message?: string })?.message ||
-              "Failed to generate itinerary"
+              "生成行程失败"
           );
         }
 
@@ -180,7 +180,7 @@ export function PlannerWorkspace() {
         }
       } catch (exception) {
         const message =
-          exception instanceof Error ? exception.message : "Unexpected itinerary error";
+          exception instanceof Error ? exception.message : "行程生成出现异常";
         setError(message);
         setSaveStatus("error");
       }
@@ -225,17 +225,17 @@ export function PlannerWorkspace() {
 
         if (response.status === 401) {
           setIsAuthenticated(false);
-          throw new Error("Please sign in to manage saved itineraries");
+          throw new Error("请登录后管理已保存的行程");
         }
 
         if (!response.ok) {
-          throw new Error("Failed to delete itinerary");
+          throw new Error("删除行程失败");
         }
 
         await fetchHistory({ page: 0 });
       } catch (exception) {
         const message =
-          exception instanceof Error ? exception.message : "Failed to delete itinerary";
+          exception instanceof Error ? exception.message : "删除行程失败";
         setHistoryError(message);
       } finally {
         setDeletingId(null);
@@ -335,18 +335,17 @@ function PlannerComposer({
     <aside className="rounded-3xl border border-indigo-200/60 bg-white/80 p-6 shadow-lg shadow-indigo-100/50">
       <header className="flex flex-col gap-1 border-b border-indigo-100/60 pb-4">
         <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-indigo-400">
-          Planner composer
+          行程创作
         </p>
-        <h1 className="text-2xl font-semibold text-slate-900">Craft your perfect getaway</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">描述旅程灵感并生成行程草案</h1>
         <p className="text-sm text-slate-500">
-          Describe the trip in natural language or begin with a template. We’ll infer missing details
-          and ask the itinerary engine for a structured plan.
+          用自然语言描述旅行需求或从模板开始，我们会补全缺失信息并生成结构化行程提案。
         </p>
       </header>
 
       <form onSubmit={handleSubmit} className="mt-6 grid gap-5">
         <label className="grid gap-2 text-left text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500">
-          Prompt
+          行程需求
           <textarea
             value={form.prompt}
             onChange={(event) => handleUpdate("prompt", event.target.value)}
@@ -357,7 +356,7 @@ function PlannerComposer({
           />
           <div className="flex flex-wrap items-center justify-between text-[11px] font-semibold uppercase tracking-[0.25em] text-indigo-300">
             <span>{promptLength} / 700</span>
-            <span>{form.language === "zh" ? "中文" : "English"} output</span>
+            <span>{form.language === "zh" ? "输出为中文" : "输出为英文"}</span>
           </div>
         </label>
 
@@ -385,10 +384,10 @@ function PlannerComposer({
         <div className="grid gap-3 rounded-2xl border border-dashed border-indigo-200/80 bg-indigo-50/40 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[10px] font-semibold uppercase tracking-[0.35em] text-indigo-400">
-              Quick tools
+              快捷工具
             </span>
             <span className="rounded-full bg-indigo-200/50 px-2 py-0.5 text-[10px] font-medium text-indigo-600">
-              Coming soon
+              即将上线
             </span>
           </div>
           <div className="grid gap-2 text-xs text-slate-500">
@@ -402,25 +401,25 @@ function PlannerComposer({
             <button
               type="button"
               className="flex items-center justify-between rounded-xl border border-indigo-200/60 bg-white px-3 py-2 text-left transition hover:border-indigo-300 hover:bg-indigo-50/80"
-              title="Structured fields will unlock budget sliders, date pickers, and traveler personas"
+              title="结构化字段即将支持预算滑块、行程日期和同行人员设置"
               disabled
             >
-              <span className="font-semibold text-indigo-600">🧭 Structured fields</span>
-              <span className="text-[10px] uppercase tracking-[0.3em] text-indigo-300">Soon</span>
+              <span className="font-semibold text-indigo-600">🧭 结构化字段</span>
+              <span className="text-[10px] uppercase tracking-[0.3em] text-indigo-300">即将上线</span>
             </button>
           </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex items-center justify-between gap-3 rounded-2xl border border-indigo-100 bg-white px-4 py-3 text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">
-            Language
+            输出语言
             <select
               value={form.language}
               onChange={(event) => handleUpdate("language", event.target.value as PlannerLanguage)}
               className="rounded-xl border border-indigo-100 px-3 py-1 text-[11px] font-semibold text-slate-700 focus:border-indigo-300 focus:outline-none"
             >
               <option value="zh">中文</option>
-              <option value="en">English</option>
+              <option value="en">英文</option>
             </select>
           </label>
           <button
@@ -428,7 +427,7 @@ function PlannerComposer({
             onClick={handleReset}
             className="rounded-2xl border border-indigo-100 px-4 py-3 text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300 hover:bg-white"
           >
-            Reset sample
+            重置示例
           </button>
         </div>
 
@@ -438,10 +437,10 @@ function PlannerComposer({
             disabled={!canSubmit}
             className="inline-flex items-center justify-center rounded-2xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-400/30 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isPending ? "Generating itinerary..." : "Generate itinerary"}
+            {isPending ? "行程生成中..." : "生成行程"}
           </button>
           <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-indigo-300">
-            Average turnaround ≈ 6s
+            平均用时 ≈ 6 秒
           </p>
         </div>
         {error ? <span className="text-xs text-rose-500">{error}</span> : null}
@@ -485,38 +484,38 @@ function PlannerResults({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-indigo-400">
-              AI itinerary canvas
+              AI 行程预览
             </p>
             <h2 className="text-3xl font-semibold text-indigo-900">
-              {itinerary ? itinerary.title : "Preview itinerary"}
+              {itinerary ? itinerary.title : "行程预览"}
             </h2>
             <p className="mt-2 text-sm text-indigo-700">
               {itinerary
                 ? itinerary.travelerSummary
-                : "Generate a plan to see the summary, day-by-day agenda, and budget insights."}
+                : "生成行程后，可查看概览、每日安排与预算提示。"}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="rounded-full bg-indigo-200/60 px-3 py-1 font-medium text-indigo-700">
               {isPending
-                ? "Generating..."
+                ? "生成中..."
                 : itinerary
-                ? `Provider: ${itinerary.provider}`
-                : "Waiting for request"}
+                ? `提供方：${itinerary.provider}`
+                : "等待生成"}
             </span>
             {isMockProvider ? (
               <span className="rounded-full bg-amber-200/70 px-3 py-1 font-semibold text-amber-700">
-                Template preview
+                模板预览
               </span>
             ) : null}
           </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-indigo-600">
           <span>
-            Budget ≈ {budgetEstimate} {budgetCurrency}
+            预算约 {budgetEstimate} {budgetCurrency}
           </span>
           <span className="rounded-full bg-white/70 px-3 py-1 font-medium text-indigo-500">
-            Turnaround target &lt; 10s
+            目标响应 &lt; 10 秒
           </span>
         </div>
       </header>
@@ -525,11 +524,11 @@ function PlannerResults({
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">
-              Trip map overview
+              行程地图
             </h3>
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-indigo-200/40 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.3em] text-indigo-400">
-                Gaode maps
+                高德地图
               </span>
               {geocodeStatus === "loading" ? (
                 <span className="text-[10px] font-semibold uppercase tracking-[0.3em] text-indigo-300">
@@ -548,7 +547,7 @@ function PlannerResults({
             <p className="text-xs text-rose-400">{geocodeError}</p>
           ) : mapMarkers.length === 0 ? (
             <p className="text-xs text-indigo-300">
-              Pins will appear when itinerary items include precise, geocodable addresses.
+              当行程包含可定位的详细地址时，图钉会自动显示。
             </p>
           ) : null}
         </section>
@@ -571,7 +570,7 @@ function PlannerResults({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-400">
-                    Day {displayDayNumber} · {day.theme}
+                    第 {displayDayNumber} 天 · {day.theme}
                   </p>
                 </div>
                 <p className="mt-2 text-sm text-slate-700">{day.summary}</p>
@@ -583,7 +582,7 @@ function PlannerResults({
                         className="rounded-2xl border border-indigo-100 bg-white/80 p-4 shadow-sm"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] uppercase tracking-[0.25em] text-indigo-300">
-                          <span>{item.time ?? "Anytime"}</span>
+                          <span>{item.time ?? "任意时间"}</span>
                           {item.location ? <span>{item.location}</span> : null}
                         </div>
                         <p className="mt-2 text-sm font-semibold text-indigo-700">{item.title}</p>
@@ -599,8 +598,7 @@ function PlannerResults({
           })
         ) : (
           <div className="rounded-3xl border border-dashed border-indigo-200 bg-white/70 p-8 text-sm text-indigo-300">
-            Submit a detailed prompt to generate the multi-day itinerary timeline. Days will appear here
-            with time-boxed activities and locations.
+            提交更详细的需求即可生成多日行程时间轴，活动与地点会在此展示。
           </div>
         )}
       </div>
@@ -612,7 +610,7 @@ function PlannerResults({
           disabled={!itinerary?.raw}
           className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {showRaw ? "Hide raw JSON" : "Show raw JSON"}
+          {showRaw ? "收起原始 JSON" : "查看原始 JSON"}
         </button>
         {formattedRaw ? (
           <pre className="max-h-80 overflow-auto rounded-3xl border border-indigo-100 bg-slate-950/90 p-4 text-[11px] leading-relaxed text-indigo-50">
@@ -682,10 +680,10 @@ function PlannerHistoryPanel({
 }: PlannerHistoryPanelProps) {
   const hasTrips = entries.length > 0;
   const statusLabels: Record<SaveStatus, string> = {
-    idle: "History up to date",
-    saving: "Saving itinerary...",
-    saved: "Itinerary saved",
-    error: "Failed to save history",
+    idle: "历史记录已同步",
+    saving: "行程保存中...",
+    saved: "行程已保存",
+    error: "保存历史失败",
   };
   const statusStyles: Record<SaveStatus, string> = {
     idle: "border-indigo-100 bg-white text-indigo-400",
@@ -701,13 +699,13 @@ function PlannerHistoryPanel({
         <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.35em] text-indigo-400">
-              Recent itineraries
+              最近行程
             </p>
             <h3 className="text-xl font-semibold text-slate-900">
-              Auto-saved after every generation
+              每次生成后自动保存
             </h3>
             <p className="mt-1 text-sm text-slate-500">
-              We keep the latest drafts so you can revisit and refine them later.
+              系统保留最新草稿，方便随时回顾与优化。
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -728,27 +726,27 @@ function PlannerHistoryPanel({
               }}
               className="inline-flex items-center justify-center rounded-full border border-indigo-200 px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300 hover:bg-white"
             >
-              Refresh
+              刷新
             </button>
           </div>
         </header>
 
         {isAuthenticated === false ? (
           <div className="rounded-3xl border border-indigo-100 bg-white/70 p-6 text-sm text-slate-600">
-            You need to be signed in to view previously saved itineraries.
+            登录后即可查看已保存的历史行程。
             <div className="mt-3">
               <Link
                 href="/login?next=/app"
                 className="inline-flex items-center rounded-full border border-indigo-200 px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300 hover:bg-white"
               >
-                Sign in
+                登录
               </Link>
             </div>
           </div>
         ) : isLoading ? (
           <div className="flex items-center gap-3 rounded-3xl border border-dashed border-indigo-200 bg-white/60 p-6 text-sm text-indigo-400">
             <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-400" aria-hidden />
-            Loading recent itineraries...
+            正在加载最近行程...
           </div>
         ) : error ? (
           <div className="rounded-3xl border border-rose-200 bg-rose-50/80 p-6 text-sm text-rose-600">
@@ -778,13 +776,13 @@ function PlannerHistoryPanel({
                 disabled={isLoadingMore}
                 className="w-full rounded-full border border-indigo-200 px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
               >
-                {isLoadingMore ? "Loading more..." : "Load more"}
+                {isLoadingMore ? "加载中..." : "加载更多"}
               </button>
             ) : null}
           </div>
         ) : (
           <div className="rounded-3xl border border-dashed border-indigo-200 bg-white/60 p-6 text-sm text-indigo-400">
-            Generate an itinerary to see it appear here.
+            生成行程后即可在此查看。
           </div>
         )}
       </div>
@@ -809,12 +807,12 @@ function HistoryTripCard({ trip, isDeleting, onDelete }: HistoryTripCardProps) {
       </p>
       <h4 className="mt-2 text-base font-semibold text-slate-900">{trip.title}</h4>
       <p className="mt-1 text-sm text-slate-500">
-        {dayCount} day{dayCount === 1 ? "" : "s"} • Provider: {trip.provider ?? "unknown"}
+        行程天数：{dayCount} 天 · 提供方：{trip.provider ?? "未知"}
       </p>
-      <p className="mt-2 text-xs text-slate-400">Saved automatically after drafting.</p>
+      <p className="mt-2 text-xs text-slate-400">草案生成后自动保存。</p>
       {dayCount > 0 ? (
         <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.25em] text-indigo-300">
-          Open the itinerary to explore the interactive map and highlights.
+          打开行程即可查看地图与亮点。
         </p>
       ) : null}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
@@ -823,7 +821,7 @@ function HistoryTripCard({ trip, isDeleting, onDelete }: HistoryTripCardProps) {
             href={`/app/trips/${trip.id}`}
             className="inline-flex items-center rounded-full border border-indigo-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-indigo-500 transition hover:border-indigo-300 hover:bg-white"
           >
-            Open itinerary
+            打开行程
           </Link>
           <a
             href={`/api/trips/${trip.id}`}
@@ -831,7 +829,7 @@ function HistoryTripCard({ trip, isDeleting, onDelete }: HistoryTripCardProps) {
             target="_blank"
             rel="noreferrer"
           >
-            View raw JSON
+            查看原始数据
           </a>
         </div>
         <button
@@ -842,7 +840,7 @@ function HistoryTripCard({ trip, isDeleting, onDelete }: HistoryTripCardProps) {
           disabled={isDeleting}
           className="inline-flex items-center rounded-full border border-rose-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-rose-500 transition hover:border-rose-300 hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {isDeleting ? "Deleting..." : "Delete"}
+          {isDeleting ? "删除中..." : "删除"}
         </button>
       </div>
     </li>

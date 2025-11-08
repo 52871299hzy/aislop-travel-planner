@@ -150,7 +150,7 @@ export function VoiceCaptureControl({
                 ? payload.error
                 : typeof payload?.message === "string"
                 ? payload.message
-                : "Transcription failed";
+                : "语音识别失败";
             throw new Error(message);
           }
 
@@ -232,10 +232,10 @@ export function VoiceCaptureControl({
     <div className="grid gap-3 rounded-2xl border border-indigo-200/60 bg-white px-4 py-3 text-sm text-slate-600">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-[10px] font-semibold uppercase tracking-[0.35em] text-indigo-400">
-          Voice capture
+          语音输入
         </span>
         <span className="rounded-full bg-indigo-200/50 px-2 py-0.5 text-[10px] font-medium text-indigo-600">
-          {language === "zh" ? "中文" : "English"}
+          {language === "zh" ? "中文" : "英文"}
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-3">

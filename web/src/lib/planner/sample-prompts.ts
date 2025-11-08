@@ -14,7 +14,7 @@ export const PLANNER_SAMPLE_PROMPTS: PlannerSamplePrompt[] = [
     language: "zh",
   },
   {
-    label: "Honeymoon·Tuscany",
+    label: "蜜月·托斯卡纳",
     value:
       "Plan a 7-day honeymoon in Tuscany this October. We love boutique wineries, cooking classes, and a romantic day trip to Florence. Budget under 4,500 EUR.",
     language: "en",
